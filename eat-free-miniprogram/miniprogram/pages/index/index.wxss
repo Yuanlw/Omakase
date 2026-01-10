@@ -207,6 +207,11 @@ page {
   background: #E0E0E0;
 }
 
+.btn-random[disabled] {
+  background: #ECECEC !important;
+  opacity: 0.7;
+}
+
 /* 按钮文字 */
 .btn-text {
   color: #333333;
