@@ -1,7 +1,6 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/result/result",
     "pages/list/list",
     "pages/edit/edit",
     "pages/import/import",

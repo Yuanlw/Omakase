@@ -38,10 +38,10 @@ page {
   font-size: 40rpx;
   font-weight: 900;
   color: #1f1f1f;
-  /* 标题也使用毛笔书法风格，呼应结果页 */
-  font-family: 'Georgia', 'Times New Roman', 'STKaiti', 'KaiTi', 'SimKai', 'FangSong', 'Songti SC', serif;
-  font-style: italic;
-  letter-spacing: 2rpx;
+  /* 标题使用统一的衬线体/书法体 */
+  font-family: 'STKaiti', 'KaiTi', 'SimKai', 'FangSong', 'Songti SC', serif;
+  font-style: normal;
+  letter-spacing: 4rpx;
 }
 
 /* 头部 - 当前清单 */
@@ -135,6 +135,42 @@ page {
   height: 100%;
 }
 
+/* 动态字号 - 精细化控制 */
+/* 1-3字：超大号 (100rpx) */
+.slot-text.text-len-1,
+.slot-text.text-len-2,
+.slot-text.text-len-3 {
+  font-size: 100rpx;
+}
+
+/* 4字：大号 (80rpx) - 完美一行 */
+.slot-text.text-len-4 {
+  font-size: 80rpx;
+}
+
+/* 5-6字：中号 (60rpx) - 尽可能一行 */
+.slot-text.text-len-5,
+.slot-text.text-len-6 {
+  font-size: 60rpx;
+}
+
+/* 7-8字：小号 (48rpx) - 也许换行，也许一行 */
+.slot-text.text-len-7,
+.slot-text.text-len-8 {
+  font-size: 48rpx;
+  padding: 0 10rpx;
+}
+
+/* 9-12字：超小号 (40rpx) - 确保能放下 */
+.slot-text.text-len-9,
+.slot-text.text-len-10,
+.slot-text.text-len-11,
+.slot-text.text-len-12 {
+  font-size: 40rpx;
+  padding: 0 10rpx;
+  line-height: 1.3;
+}
+
 /* 装饰元素 */
 .decoration-left,
 .decoration-right {
@@ -148,38 +184,36 @@ page {
 }
 
 .btn-random {
-  width: 100%;
-  height: 112rpx;
-  /* 使用真正的 Gemini 风格蓝紫渐变，更加鲜艳、年轻 */
-  background: linear-gradient(115deg, #4285F4 0%, #9B72CB 50%, #D96570 100%);
+  /* 用户回滚：高级灰风格 -> 极简银灰风格 */
+  background: linear-gradient(135deg, #F5F5F7 0%, #E0E0E0 100%);
   border-radius: 56rpx;
   border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  /* 彩色阴影 */
-  box-shadow: 0 16rpx 40rpx rgba(66, 133, 244, 0.25);
+  box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, 0.05); /* 极淡的阴影 */
   transition: all 0.2s ease;
   position: relative;
   overflow: hidden;
+  /* 字体颜色改为深灰，确保在浅色按钮上清晰 */
+  color: #333333;
+  font-weight: bold;
+  letter-spacing: 4rpx;
+  font-size: 36rpx;
 }
 
 .btn-random:active {
   transform: scale(0.98);
-  box-shadow: 0 8rpx 24rpx rgba(66, 133, 244, 0.2);
+  background: linear-gradient(135deg, #E0E0E0 0%, #D6D6D6 100%);
+  box-shadow: 0 10rpx 20rpx rgba(0, 0, 0, 0.15);
 }
 
-.btn-random[disabled] {
-  opacity: 0.7;
-  background: #E0E0E0;
-  box-shadow: none;
-}
-
+/* 按钮文字 */
 .btn-text {
-  color: white;
+  color: #333333;
   font-size: 36rpx;
-  font-weight: 600;
-  letter-spacing: 4rpx; /* 按钮文字也增加间距 */
+  font-weight: bold;
+  letter-spacing: 6rpx;
 }
 
 .sub-actions {
@@ -207,10 +241,10 @@ page {
 }
 
 .btn-shake.active {
-  background: #E8F0FE;
-  color: #4285F4;
+  background: #FFF3E0;
+  color: #FF8C00;
   font-weight: 600;
-  border-color: rgba(66, 133, 244, 0.2);
+  border-color: rgba(255, 140, 0, 0.2);
 }
 
 .btn-edit:active,
@@ -441,6 +475,41 @@ page {
   letter-spacing: 6rpx;
 }
 
+/* 结果弹窗动态字号 - 保持一致 */
+/* 1-3字 */
+.result-main-text.text-len-1,
+.result-main-text.text-len-2,
+.result-main-text.text-len-3 {
+  font-size: 96rpx;
+}
+
+/* 4字 */
+.result-main-text.text-len-4 {
+  font-size: 76rpx;
+}
+
+/* 5-6字 */
+.result-main-text.text-len-5,
+.result-main-text.text-len-6 {
+  font-size: 60rpx;
+}
+
+/* 7-8字 */
+.result-main-text.text-len-7,
+.result-main-text.text-len-8 {
+  font-size: 48rpx;
+  line-height: 1.3;
+}
+
+/* 9-12字 */
+.result-main-text.text-len-9,
+.result-main-text.text-len-10,
+.result-main-text.text-len-11,
+.result-main-text.text-len-12 {
+  font-size: 40rpx;
+  line-height: 1.3;
+}
+
 /* 装饰文字 - 中文 */
 .result-decoration-text {
   font-size: 32rpx;
@@ -458,8 +527,8 @@ page {
 .btn-confirm {
   width: 100%;
   height: 100rpx;
-  background: #1f1f1f; /* 深墨色 */
-  color: #FFFFFF;
+  /* background: #1f1f1f; Remove dark bg */
+  color: #333333; /* 深灰文字 */
   border-radius: 50rpx;
   display: flex;
   align-items: center;
@@ -467,10 +536,17 @@ page {
   font-size: 32rpx;
   font-weight: bold;
   letter-spacing: 2rpx;
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.15);
+  /* 保持一致的极简银灰风格 */
+  box-shadow: 0 20rpx 40rpx rgba(0, 0, 0, 0.05);
+  background: linear-gradient(135deg, #F5F5F7 0%, #E0E0E0 100%);
+  
+  /* 字体保持书法体，因为白字黑底书法体很有质感... 不，这里要现代一点了 */
+  /* font-family: 'STKaiti', 'KaiTi', 'SimKai', 'FangSong', 'Songti SC', serif; */
 }
 
 .btn-confirm:active {
-  transform: scale(0.98);
+  transform: scale(0.95);
+  background: linear-gradient(135deg, #E0E0E0 0%, #D6D6D6 100%);
+  box-shadow: 0 10rpx 20rpx rgba(0, 0, 0, 0.15);
   opacity: 0.9;
 }

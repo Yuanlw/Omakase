@@ -33,7 +33,7 @@
           <switch 
             class="item-switch"
             checked="{{item.enabled}}"
-            color="#FF8C00"
+            color="#A6A6A6"
             bindchange="onToggleItem"
             data-id="{{item.id}}"
           />
@@ -62,8 +62,9 @@
       </view>
       <input 
         class="add-input"
-        placeholder="输入美食名称"
+        placeholder="输入美食名称 (最多12字)"
         value="{{newItemName}}"
+        maxlength="12"
         bindinput="onInputItem"
         bindconfirm="onAddItem"
         confirm-type="done"

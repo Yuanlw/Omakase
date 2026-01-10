@@ -19,7 +19,7 @@
     <view class="slot-machine">
       <view class="decoration-left"></view>
       <view class="slot-display">
-        <text class="slot-text">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
+        <text class="slot-text {{isAnimating ? '' : textClass}}">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
       </view>
       <view class="decoration-right"></view>
     </view>
@@ -80,7 +80,7 @@
         </view>
         
         <view class="result-icon">{{displayIcon}}</view>
-        <view class="result-main-text">{{displayText}}</view>
+        <view class="result-main-text {{textClass}}">{{displayText}}</view>
         
         <view class="result-decoration-text">开动啦！</view>
       </view>

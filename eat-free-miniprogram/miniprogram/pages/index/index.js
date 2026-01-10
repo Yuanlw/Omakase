@@ -16,6 +16,7 @@ Page({
         allLists: [],
         displayText: '',
         animationText: '',
+        textClass: 'text-short', // Default class
         isAnimating: false,
         hasItems: false,
         shakeEnabled: true,
@@ -138,31 +139,74 @@ Page({
             return
         }
 
+        // Haptic Feedback on Start (conditionally)
+        if (this.data.shakeEnabled) {
+            wx.vibrateShort({ type: 'heavy' })
+        }
+
         this.setData({ isAnimating: true })
 
-        // 动画逻辑
+        // Animation Configuration
         let count = 0
-        const totalTimes = 20 + Math.floor(Math.random() * 10) // 随机转动次数 20-30次
-        const interval = 100 // 间隔时间ms
+        const initialInterval = 50 // Start fast
+        const maxInterval = 300 // End slow
+        const totalSteps = 30 // Total changes
+        let currentInterval = initialInterval
 
-        this.data.timer = setInterval(() => {
+        const runAnimationStep = () => {
             const index = Math.floor(Math.random() * validItems.length)
+            const item = validItems[index]
+            const icon = this.getIconForFood(item)
+
+            // During animation, we might just show icon or name? 
+            // Original code showed icon. The plan says "text looks not detailed enough". 
+            // Wait, standard slot machine shows items. 
+            // Looking at previous code: animationText: this.getIconForFood(validItems[index])
+            // It seems during animation it shows ICONS.
+            // But the user complaint is likely about the FINAL TEXT result or if they choose to show text during animation?
+            // Actually, the user screenshot shows "米线米粉" which is text.
+            // If the user refers to the result text, I should fix that.
+            // During animation, it is usually icons based on existing code.
+            // Let's keep animation as icons for now, unless requested otherwise.
+            // But wait, if I change animation to text it might be better?
+            // The user screenshot provided is likely the RESULT modal or the main slot display showing text.
+            // Let's assume the issue is mainly about the text display phases.
+
             this.setData({
-                animationText: this.getIconForFood(validItems[index])
+                animationText: icon
+                // typically icons are short, so maybe no class needed for animation if it's just emoji
             })
 
-            count++
-            if (count >= totalTimes) {
-                this.stopRandom(validItems)
+            // Light vibration locally every few frames for "ticking" feel (optional, careful with performance)
+            if (count % 3 === 0) {
+                // wx.vibrateShort({ type: 'light' }) // Can be too much on some devices, kept commented out
             }
-        }, interval)
+
+            count++
+            if (count >= totalSteps) {
+                // Final Step
+                this.stopRandom(validItems)
+            } else {
+                // Easing: Linear slow down or Quadratic
+                // Simple easing: increase interval
+                if (count > totalSteps * 0.6) {
+                    currentInterval += 20 // Slow down
+                }
+                setTimeout(runAnimationStep, currentInterval)
+            }
+        }
+
+        runAnimationStep()
     },
 
     /**
      * 停止随机，展示结果
      */
     stopRandom: function (items) {
-        clearInterval(this.data.timer)
+        // Final Haptic
+        if (this.data.shakeEnabled) {
+            wx.vibrateLong() // Or heavy short
+        }
 
         // 最终结果
         const finalIndex = Math.floor(Math.random() * items.length)
@@ -173,7 +217,8 @@ Page({
             isAnimating: false,
             displayText: result.name, // 恢复显示文字
             displayIcon: icon,
-            animationText: icon
+            animationText: icon,
+            textClass: this.getTextLengthClass(result.name)
         })
 
         // 显示自定义日式弹窗
@@ -181,7 +226,11 @@ Page({
             this.setData({
                 showResultModal: true
             })
-        }, 500)
+            // Success haptic when modal shows (conditional)
+            if (this.data.shakeEnabled) {
+                wx.vibrateShort({ type: 'success' })
+            }
+        }, 300)
     },
 
     /**
@@ -330,5 +379,19 @@ Page({
 
         // 3. 默认图标
         return '😋'
+    },
+
+    /**
+     * 根据文本长度获取CSS类名
+     */
+    getTextLengthClass: function (text) {
+        if (!text) return 'text-len-3' // Default
+        const len = text.length
+        // Return class based on exact length, e.g., 'text-len-4'
+        // Max limit is 12 mostly, but safeguard for older data
+        if (len <= 12) {
+            return `text-len-${len}`
+        }
+        return 'text-len-12' // Fallback for >12
     }
 })

@@ -110,6 +110,14 @@ Page({
             return
         }
 
+        if (name.length > 12) {
+            wx.showToast({
+                title: '名称最多12个字',
+                icon: 'none'
+            })
+            return
+        }
+
         // 检查是否已存在
         const exists = this.data.list.items.some(item => item.name === name)
         if (exists) {
