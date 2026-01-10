@@ -1,7 +1,7 @@
 # Omakase (吃饭自由)
 
 <div align="center">
-  <img src="design/logos/omakase_logo_v1_1768017881076.png" width="200" height="200" alt="Omakase Logo">
+  <img src="design/logos/omakase_logo_anime_lineart_1768018123032.png" width="200" height="200" alt="Omakase Logo">
   <h3>将「今天吃什么」的焦虑，转化为「期待惊喜」的仪式感。</h3>
   <p>一款日式极简风格的随机决策小程序，作为你的数字化美食骰子。</p>
 </div>
