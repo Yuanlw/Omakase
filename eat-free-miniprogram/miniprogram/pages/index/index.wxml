@@ -1,0 +1,93 @@
+<view class="page-container">
+  <!-- 自定义导航栏 -->
+  <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
+    <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
+      <text class="app-title">Omakase</text>
+    </view>
+  </view>
+
+  <!-- 头部 - 当前清单 (增加顶部margin适配导航栏) -->
+  <view class="header" bindtap="onSwitchList" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+    <view class="current-list">
+      <text class="list-name">{{currentList ? currentList.name : '加载中...'}}</text>
+      <text class="list-arrow">▼</text>
+    </view>
+  </view>
+
+  <!-- 中间：老虎机/转盘区域 -->
+  <view class="main-content">
+    <view class="slot-machine">
+      <view class="decoration-left"></view>
+      <view class="slot-display">
+        <text class="slot-text">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
+      </view>
+      <view class="decoration-right"></view>
+    </view>
+  </view>
+
+  <!-- 底部：操作按钮 -->
+  <view class="footer">
+    <button class="btn-random" bindtap="onStartRandom" disabled="{{isAnimating || !hasItems}}">
+      <text class="btn-text">{{isAnimating ? '觅食中...' : '开始觅食'}}</text>
+    </button>
+
+    <view class="sub-actions">
+      <button class="btn-edit" bindtap="onEditList">
+        <text>调整菜单</text>
+      </button>
+      <button class="btn-shake {{shakeEnabled ? 'active' : ''}}" bindtap="onToggleShake">
+        <text>摇一摇</text>
+      </button>
+    </view>
+
+    <view class="tips" wx:if="{{!hasItems}}">
+      <text class="tips-text">当前清单没有选项，请先添加</text>
+    </view>
+  </view>
+
+  <!-- 清单选择弹窗 -->
+  <view class="list-picker-mask {{showListPicker ? 'show' : ''}}" bindtap="onCloseListPicker">
+    <view class="list-picker" catchtap="stopPropagation">
+      <view class="picker-header">
+        <text class="picker-title">切换清单</text>
+        <view class="picker-close" bindtap="onCloseListPicker">×</view>
+      </view>
+      <scroll-view scroll-y class="picker-content">
+        <view class="picker-item {{currentList && currentList.id === item.id ? 'active' : ''}}"
+              wx:for="{{allLists}}"
+              wx:key="id"
+              data-id="{{item.id}}"
+              bindtap="onSelectList">
+          <text class="picker-item-name">{{item.name}}</text>
+          <text class="picker-item-count">{{item.items.length}}项</text>
+          <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 结果弹窗 (日式风格) -->
+  <view class="result-modal-mask {{showResultModal ? 'show' : ''}}" bindtap="onCloseResultModal">
+    <view class="result-modal" catchtap="stopPropagation">
+      <!-- 装饰：日式红日背景 -->
+      <view class="japanese-sun"></view>
+      
+      <view class="result-content">
+        <view class="result-prefix">
+          <text>决定</text>
+          <text class="vertical-line">|</text>
+          <text>就是</text>
+        </view>
+        
+        <view class="result-icon">{{displayIcon}}</view>
+        <view class="result-main-text">{{displayText}}</view>
+        
+        <view class="result-decoration-text">开动啦！</view>
+      </view>
+
+      <view class="result-footer">
+        <button class="btn-confirm" bindtap="onCloseResultModal">OK</button>
+      </view>
+    </view>
+  </view>
+</view>

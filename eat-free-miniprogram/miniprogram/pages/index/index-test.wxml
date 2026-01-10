@@ -1,0 +1,18 @@
+<!-- 简化的测试版本 -->
+<view class="test-container">
+  <view style="padding: 20px; background: white;">
+    <text style="font-size: 30px; color: red;">测试页面</text>
+    <view style="margin-top: 20px;">
+      <text>currentList: {{currentList ? currentList.name : '未找到'}}</text>
+    </view>
+    <view style="margin-top: 10px;">
+      <text>displayText: {{displayText}}</text>
+    </view>
+    <view style="margin-top: 10px;">
+      <text>hasItems: {{hasItems ? '是' : '否'}}</text>
+    </view>
+    <view style="margin-top: 10px;">
+      <text>allLists length: {{allLists.length}}</text>
+    </view>
+  </view>
+</view>

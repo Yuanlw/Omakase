@@ -1,0 +1,367 @@
+/* pages/edit/edit.wxss */
+
+.page-container {
+  min-height: 100vh;
+  background: var(--bg-gray);
+  padding-bottom: 150rpx;
+}
+
+/* 名称编辑区 */
+.name-section {
+  background: #FFFFFF;
+  padding: 32rpx;
+  margin-bottom: 24rpx;
+}
+
+.name-input {
+  width: 100%;
+  height: 96rpx;
+  font-size: 36rpx;
+  font-weight: bold;
+  text-align: center;
+  border: none;
+  background: transparent;
+  color: var(--text-color);
+}
+
+.name-tip {
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--text-light);
+  margin-top: 12rpx;
+}
+
+/* 选项列表区 */
+.items-section {
+  background: #FFFFFF;
+  margin-bottom: 24rpx;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28rpx 32rpx;
+  border-bottom: 1rpx solid var(--border-color);
+}
+
+.section-title {
+  font-size: 30rpx;
+  font-weight: 500;
+  color: var(--text-color);
+}
+
+/* 选项行 */
+.items-list {
+  padding: 0 32rpx;
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid var(--border-color);
+  transition: opacity 0.2s ease;
+}
+
+.item-row:last-child {
+  border-bottom: none;
+}
+
+.item-row.disabled {
+  opacity: 0.5;
+}
+
+.item-row.disabled .item-name {
+  text-decoration: line-through;
+}
+
+.item-content {
+  flex: 1;
+}
+
+.item-name {
+  font-size: 32rpx;
+  color: var(--text-color);
+}
+
+.item-actions {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.item-switch {
+  transform: scale(0.85);
+}
+
+.delete-btn {
+  width: 48rpx;
+  height: 48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28rpx;
+  color: var(--error-color);
+  background: rgba(234, 67, 53, 0.1);
+  border-radius: 50%;
+}
+
+.delete-btn:active {
+  background: rgba(234, 67, 53, 0.2);
+}
+
+/* 空状态 */
+.empty-state {
+  padding: 80rpx 40rpx;
+  text-align: center;
+}
+
+.empty-icon {
+  font-size: 80rpx;
+  margin-bottom: 24rpx;
+  opacity: 0.3;
+}
+
+.empty-text {
+  font-size: 32rpx;
+  color: var(--text-color);
+  margin-bottom: 12rpx;
+}
+
+.empty-sub {
+  font-size: 26rpx;
+  color: var(--text-light);
+}
+
+/* 添加选项区 */
+.add-section {
+  background: #FFFFFF;
+  padding: 32rpx;
+  /* 增加底部间距，防止被固定底栏遮挡 */
+  margin-bottom: 24rpx; 
+}
+
+.add-input-wrap {
+  display: flex;
+  gap: 24rpx;
+  margin-bottom: 24rpx;
+  background: #F7F8FA;
+  padding: 16rpx;
+  border-radius: 24rpx;
+  align-items: center;
+}
+
+.icon-btn {
+  width: 80rpx;
+  height: 80rpx;
+  background: #FFFFFF;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40rpx;
+  border: 1rpx solid #E6E8EB;
+  transition: all 0.2s;
+}
+
+.icon-btn:active {
+  transform: scale(0.95);
+  background: #F0F0F0;
+}
+
+.add-input {
+  flex: 1;
+  height: 80rpx;
+  background: transparent;
+  font-size: 30rpx;
+  border: none;
+  padding: 0 12rpx;
+}
+
+.add-icon-btn {
+  width: 80rpx;
+  height: 80rpx;
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  border: none;
+}
+
+.add-icon-btn[disabled] {
+  background: #E0E0E0;
+  opacity: 0.6;
+}
+
+.plus-icon {
+  color: white;
+  font-size: 40rpx;
+  font-weight: bold;
+  line-height: 1;
+}
+
+/* 快捷添加 */
+.quick-add {
+  margin-top: 0;
+}
+
+.quick-label {
+  font-size: 24rpx;
+  color: var(--text-light);
+  margin-bottom: 16rpx;
+}
+
+.quick-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.quick-item {
+  padding: 12rpx 24rpx;
+  font-size: 26rpx;
+  color: var(--primary-color);
+  background: rgba(26, 115, 232, 0.1);
+  border-radius: 24rpx;
+  border: 1rpx solid rgba(26, 115, 232, 0.2);
+}
+
+.quick-item:active {
+  background: rgba(26, 115, 232, 0.2);
+}
+
+/* 图标选择弹窗 */
+.icon-picker-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s;
+  display: flex;
+  align-items: flex-end;
+  backdrop-filter: blur(4px);
+}
+
+.icon-picker-mask.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.icon-picker {
+  width: 100%;
+  height: 65vh;
+  background: #fff;
+  border-radius: 40rpx 40rpx 0 0;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.icon-picker-mask.show .icon-picker {
+  transform: translateY(0);
+}
+
+.picker-header {
+  padding: 32rpx 40rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1rpx solid #F7F8FA;
+  font-weight: 600;
+  font-size: 32rpx;
+  color: #333;
+}
+
+.close-btn {
+  font-size: 44rpx;
+  color: #999;
+  padding: 0 20rpx;
+  line-height: 1;
+}
+
+.icon-list {
+  flex: 1;
+  padding: 20rpx 32rpx;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+.icon-category {
+  margin-bottom: 40rpx;
+}
+
+.category-name {
+  font-size: 28rpx;
+  color: #999;
+  margin-bottom: 24rpx;
+  font-weight: 500;
+}
+
+.category-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24rpx;
+}
+
+.icon-item {
+  width: 96rpx;
+  height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 56rpx;
+  background: #F7F8FA;
+  border-radius: 24rpx;
+  transition: all 0.2s;
+}
+
+.icon-item:active {
+  background: #E0E0E0;
+  transform: scale(0.9);
+}
+
+/* 底部保存按钮 */
+.footer-safe {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20rpx 32rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  background: #FFFFFF;
+  box-shadow: 0 -4rpx 16rpx rgba(0, 0, 0, 0.08);
+  z-index: 100;
+}
+
+.save-btn {
+  width: 100%;
+  height: 96rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34rpx;
+  font-weight: bold;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  border-radius: 48rpx;
+  border: none;
+  box-shadow: 0 8rpx 20rpx rgba(26, 115, 232, 0.25);
+}
+
+.save-btn:active {
+  transform: scale(0.98);
+  opacity: 0.9;
+}

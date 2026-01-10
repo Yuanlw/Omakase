@@ -1,0 +1,136 @@
+<!--pages/settings/settings.wxml-->
+<view class="page-container">
+  <!-- 设置列表 -->
+  <view class="settings-group">
+    <view class="group-title">交互设置</view>
+    
+    <view class="setting-item">
+      <view class="setting-info">
+        <view class="setting-label">📳 震动反馈</view>
+        <view class="setting-desc">随机结果时触发手机震动</view>
+      </view>
+      <switch 
+        checked="{{settings.vibrationEnabled}}"
+        color="#FF8C00"
+        bindchange="onToggleVibration"
+      />
+    </view>
+
+    <view class="setting-item">
+      <view class="setting-info">
+        <view class="setting-label">🤳 摇一摇</view>
+        <view class="setting-desc">摇晃手机触发随机</view>
+      </view>
+      <switch 
+        checked="{{settings.shakeEnabled}}"
+        color="#FF8C00"
+        bindchange="onToggleShake"
+      />
+    </view>
+  </view>
+
+  <view class="settings-group">
+    <view class="group-title">默认平台</view>
+    
+    <view class="setting-item" bind:tap="onSelectPlatform" data-platform="meituan">
+      <view class="setting-info">
+        <view class="setting-label">🛵 美团</view>
+      </view>
+      <view class="check-icon" wx:if="{{settings.defaultPlatform === 'meituan'}}">✓</view>
+    </view>
+
+    <view class="setting-item" bind:tap="onSelectPlatform" data-platform="dianping">
+      <view class="setting-info">
+        <view class="setting-label">⭐ 大众点评</view>
+      </view>
+      <view class="check-icon" wx:if="{{settings.defaultPlatform === 'dianping'}}">✓</view>
+    </view>
+  </view>
+
+  <view class="settings-group">
+    <view class="group-title">分享清单</view>
+    
+    <view class="setting-item" bind:tap="onImportByCode">
+      <view class="setting-info">
+        <view class="setting-label">📥 导入清单</view>
+        <view class="setting-desc">通过分享码导入朋友的清单</view>
+      </view>
+      <view class="arrow-icon">›</view>
+    </view>
+  </view>
+
+  <view class="settings-group">
+    <view class="group-title">其他</view>
+
+    <view class="setting-item" bind:tap="onClearData">
+      <view class="setting-info">
+        <view class="setting-label">🗑️ 清空数据</view>
+        <view class="setting-desc">清空所有自定义清单和设置</view>
+      </view>
+      <view class="arrow-icon">›</view>
+    </view>
+
+    <button class="setting-item feedback-btn" open-type="contact">
+      <view class="setting-info">
+        <view class="setting-label">🐞 吐槽与建议</view>
+        <view class="setting-desc">有问题？来聊聊</view>
+      </view>
+      <view class="arrow-icon">›</view>
+    </button>
+
+    <view class="setting-item" bind:tap="onAbout">
+      <view class="setting-info">
+        <view class="setting-label">ℹ️ 关于</view>
+        <view class="setting-desc">版本 1.0.0</view>
+      </view>
+      <view class="arrow-icon">›</view>
+    </view>
+  </view>
+
+  <!-- 隐私与协议 -->
+  <view class="settings-group">
+    <view class="group-title">隐私与协议</view>
+
+    <view class="setting-item" bind:tap="onOpenPrivacyPolicy">
+      <view class="setting-info">
+        <view class="setting-label">🔒 隐私政策</view>
+      </view>
+      <view class="arrow-icon">›</view>
+    </view>
+
+    <view class="setting-item" bind:tap="onOpenUserAgreement">
+      <view class="setting-info">
+        <view class="setting-label">📄 用户协议</view>
+      </view>
+      <view class="arrow-icon">›</view>
+    </view>
+  </view>
+
+  <!-- 底部信息 -->
+  <view class="footer-info">
+    <view class="app-name">Omakase</view>
+    <view class="app-slogan">3秒决定今天吃什么</view>
+  </view>
+</view>
+
+<!-- 导入分享码弹窗 -->
+<view class="modal-mask {{showImportModal ? 'show' : ''}}" bind:tap="onCloseImportModal">
+  <view class="modal" catchtap="stopPropagation">
+    <view class="modal-header">
+      <text class="modal-title">导入清单</text>
+    </view>
+    <view class="modal-content">
+      <input 
+        class="input-field"
+        placeholder="请输入6位分享码"
+        value="{{importCode}}"
+        bindinput="onInputImportCode"
+        maxlength="6"
+      />
+    </view>
+    <view class="modal-footer">
+      <button class="modal-btn cancel" bind:tap="onCloseImportModal">取消</button>
+      <button class="modal-btn confirm" bind:tap="onConfirmImport">导入</button>
+    </view>
+  </view>
+</view>

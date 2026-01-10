@@ -1,0 +1,15 @@
+<view style="background: red; padding: 100rpx; color: white; font-size: 60rpx;">
+  硬编码测试文本
+</view>
+
+<view style="background: blue; padding: 50rpx; color: yellow; font-size: 40rpx; margin-top: 20rpx;">
+  这是测试页面
+</view>
+
+<view style="background: green; padding: 50rpx; color: white; font-size: 30rpx; margin-top: 20rpx;">
+  displayText: {{displayText}}
+</view>
+
+<view style="background: orange; padding: 50rpx; color: white; font-size: 30rpx; margin-top: 20rpx;">
+  currentList: {{currentList ? currentList.name : 'NULL'}}
+</view>

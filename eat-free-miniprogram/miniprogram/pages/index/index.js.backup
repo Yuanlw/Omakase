@@ -1,0 +1,306 @@
+// pages/index/index.js
+const listManager = require('../../utils/list-manager')
+const storage = require('../../utils/storage')
+const decision = require('../../utils/decision')
+
+Page({
+    /**
+     * 页面的初始数据
+     */
+    data: {
+        currentList: null,       // 当前选中的清单
+        currentListId: null,     // 当前清单ID
+        allLists: [],            // 所有清单
+        displayText: '🍽️',       // 展示区文字
+        isAnimating: false,      // 是否正在动画
+        hasItems: false,         // 是否有可用选项
+        shakeEnabled: true,      // 摇一摇开关
+        showListPicker: false,   // 是否显示清单选择器
+        excludeIds: []           // 排除的选项ID
+    },
+
+    /**
+     * 动画定时器ID
+     */
+    animationTimer: null,
+
+    /**
+     * 生命周期函数--监听页面加载
+     */
+    onLoad: function () {
+        console.log('[Page] onLoad starting')
+        try {
+            // 初始化清单数据
+            console.log('[Page] initLists calling...')
+            const lists = listManager.initLists()
+            console.log('[Page] initLists result:', lists)
+
+            this.loadData()
+
+            // 获取设置
+            const settings = storage.getSettings()
+            console.log('[Page] settings:', settings)
+            this.setData({
+                shakeEnabled: settings.shakeEnabled
+            })
+        } catch (e) {
+            console.error('[Page] onLoad error:', e)
+        }
+    },
+
+    /**
+     * 生命周期函数--监听页面显示
+     */
+    onShow: function () {
+        console.log('[Page] onShow')
+        this.loadData()
+
+        // 启动摇一摇监听
+        if (this.data.shakeEnabled) {
+            this.startShakeListener()
+        }
+    },
+
+    /**
+     * 生命周期函数--监听页面隐藏
+     */
+    onHide: function () {
+        this.stopShakeListener()
+    },
+
+    /**
+     * 生命周期函数--监听页面卸载
+     */
+    onUnload: function () {
+        this.stopShakeListener()
+        if (this.animationTimer) {
+            clearInterval(this.animationTimer)
+        }
+    },
+
+    /**
+     * 加载数据
+     */
+    loadData: function () {
+        console.log('[Page] loadData executing')
+        const allLists = listManager.getAllLists()
+        const currentList = listManager.getCurrentList()
+        console.log('[Page] loadData allLists:', allLists)
+        console.log('[Page] loadData allLists length:', allLists ? allLists.length : 0)
+        console.log('[Page] loadData currentList:', currentList)
+
+        // 计算可用选项数量
+        const enabledItems = currentList ?
+            currentList.items.filter(item => item.enabled) : []
+
+        console.log('[Page] loadData enabledItems:', enabledItems.length)
+
+        const newData = {
+            allLists: allLists,
+            currentList: currentList,
+            currentListId: currentList ? currentList.id : null,
+            hasItems: enabledItems.length > 0,
+            displayText: enabledItems.length > 0 ? '🍽️' : '无可用选项'
+        }
+
+        console.log('[Page] setData newData:', newData)
+
+        this.setData(newData, () => {
+            console.log('[Page] setData completed')
+            console.log('[Page] this.data after setData:', this.data)
+        })
+    },
+
+    /**
+     * 点击开始随机
+     */
+    onStartRandom: function () {
+        if (this.data.isAnimating || !this.data.hasItems) {
+            return
+        }
+
+        this.startRandomAnimation()
+    },
+
+    /**
+     * 开始随机动画
+     */
+    startRandomAnimation: function () {
+        const { currentList, excludeIds } = this.data
+        const enabledItems = currentList.items.filter(item => item.enabled)
+
+        // 随机选择结果
+        const result = decision.randomPick(enabledItems, excludeIds)
+
+        if (!result) {
+            wx.showToast({
+                title: '没有可选的选项了',
+                icon: 'none'
+            })
+            return
+        }
+
+        // 触发震动反馈
+        const settings = storage.getSettings()
+        if (settings.vibrationEnabled) {
+            wx.vibrateShort({ type: 'heavy' })
+        }
+
+        this.setData({ isAnimating: true })
+
+        // 生成滚动序列
+        const sequence = decision.generateSlotSequence(enabledItems, result, 2500)
+        let index = 0
+
+        // 播放动画
+        const animate = () => {
+            if (index < sequence.length) {
+                this.setData({
+                    displayText: sequence[index].name
+                })
+
+                // 动画速度由快到慢
+                const progress = index / sequence.length
+                const delay = 50 + progress * 150
+
+                index++
+                this.animationTimer = setTimeout(animate, delay)
+            } else {
+                // 动画结束
+                this.onAnimationEnd(result)
+            }
+        }
+
+        animate()
+    },
+
+    /**
+     * 动画结束处理
+     */
+    onAnimationEnd: function (result) {
+        this.setData({ isAnimating: false })
+
+        // 最终震动反馈
+        const settings = storage.getSettings()
+        if (settings.vibrationEnabled) {
+            wx.vibrateShort({ type: 'medium' })
+        }
+
+        // 跳转到结果页
+        wx.navigateTo({
+            url: `/pages/result/result?result=${encodeURIComponent(result.name)}&resultId=${result.id}&listId=${this.data.currentListId}`
+        })
+    },
+
+    /**
+     * 切换摇一摇
+     */
+    onToggleShake: function () {
+        const newValue = !this.data.shakeEnabled
+        this.setData({ shakeEnabled: newValue })
+        storage.updateSetting('shakeEnabled', newValue)
+
+        if (newValue) {
+            this.startShakeListener()
+            wx.showToast({ title: '摇一摇已开启', icon: 'none' })
+        } else {
+            this.stopShakeListener()
+            wx.showToast({ title: '摇一摇已关闭', icon: 'none' })
+        }
+    },
+
+    /**
+     * 启动摇一摇监听
+     */
+    startShakeListener: function () {
+        const that = this
+
+        wx.onAccelerometerChange(function (res) {
+            if (that.data.isAnimating) return
+
+            const { x, y, z } = res
+            const acceleration = Math.sqrt(x * x + y * y + z * z)
+
+            // 检测摇动（加速度阈值）
+            if (acceleration > 2.5) {
+                that.onStartRandom()
+            }
+        })
+
+        wx.startAccelerometer({
+            interval: 'normal'
+        })
+    },
+
+    /**
+     * 停止摇一摇监听
+     */
+    stopShakeListener: function () {
+        wx.stopAccelerometer()
+    },
+
+    /**
+     * 显示清单选择器
+     */
+    onSwitchList: function () {
+        this.setData({ showListPicker: true })
+    },
+
+    /**
+     * 关闭清单选择器
+     */
+    onCloseListPicker: function () {
+        this.setData({ showListPicker: false })
+    },
+
+    /**
+     * 选择清单
+     */
+    onSelectList: function (e) {
+        const listId = e.currentTarget.dataset.id
+        listManager.setCurrentList(listId)
+
+        // 清空排除列表
+        storage.clearExcludeItems()
+
+        this.setData({
+            showListPicker: false,
+            excludeIds: []
+        })
+        this.loadData()
+    },
+
+    /**
+     * 编辑清单
+     */
+    onEditList: function () {
+        wx.switchTab({
+            url: '/pages/list/list'
+        })
+    },
+
+    /**
+     * 阻止事件冒泡
+     */
+    stopPropagation: function () {
+        // 空函数，用于阻止事件冒泡
+    },
+
+    /**
+     * 页面相关事件处理函数--监听用户下拉动作
+     */
+    onPullDownRefresh: function () {
+        this.loadData()
+        wx.stopPullDownRefresh()
+    },
+
+    /**
+     * 用户点击右上角分享
+     */
+    onShareAppMessage: function () {
+        return {
+            title: '吃饭自由 - 今天吃什么？让我帮你选！',
+            path: '/pages/index/index'
+        }
+    }
+})

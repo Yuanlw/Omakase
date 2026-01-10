@@ -1,0 +1,124 @@
+<!--pages/edit/edit.wxml-->
+<view class="page-container">
+  <!-- 清单名称编辑 -->
+  <view class="name-section">
+    <input 
+      class="name-input"
+      placeholder="请输入清单名称"
+      value="{{list.name}}"
+      bindinput="onInputName"
+      maxlength="20"
+    />
+    <view class="name-tip">给清单取个好听的名字</view>
+  </view>
+
+  <!-- 选项列表 -->
+  <view class="items-section">
+    <view class="section-header">
+      <text class="section-title">选项列表（{{list.items.length}}个）</text>
+    </view>
+
+    <!-- 选项列表 -->
+    <view class="items-list" wx:if="{{list.items.length > 0}}">
+      <view 
+        class="item-row {{!item.enabled ? 'disabled' : ''}}"
+        wx:for="{{list.items}}"
+        wx:key="id"
+      >
+        <view class="item-content">
+          <text class="item-name">{{item.name}}</text>
+        </view>
+        <view class="item-actions">
+          <!-- 启用/禁用开关 -->
+          <switch 
+            class="item-switch"
+            checked="{{item.enabled}}"
+            color="#FF8C00"
+            bindchange="onToggleItem"
+            data-id="{{item.id}}"
+          />
+          <!-- 删除按钮 -->
+          <view class="delete-btn" catchtap="onDeleteItem" data-id="{{item.id}}">
+            <text>✕</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 空状态 -->
+    <view class="empty-state" wx:else>
+      <view class="empty-icon">🍽️</view>
+      <view class="empty-text">还没有选项</view>
+      <view class="empty-sub">在下方添加你想吃的美食吧</view>
+    </view>
+  </view>
+
+  <!-- 添加选项区域 -->
+  <view class="add-section">
+    <view class="add-input-wrap">
+      <!-- 图标选择按钮 -->
+      <view class="icon-btn" bindtap="toggleIconPicker">
+        {{newItemIcon || '😋'}}
+      </view>
+      <input 
+        class="add-input"
+        placeholder="输入美食名称"
+        value="{{newItemName}}"
+        bindinput="onInputItem"
+        bindconfirm="onAddItem"
+        confirm-type="done"
+      />
+      <button class="add-icon-btn" bind:tap="onAddItem" disabled="{{!newItemName}}">
+        <text class="plus-icon">+</text>
+      </button>
+    </view>
+
+    <!-- 快捷添加 -->
+    <view class="quick-add" wx:if="{{quickItems.length > 0}}">
+      <view class="quick-label">快捷添加：</view>
+      <view class="quick-items">
+        <view 
+          class="quick-item"
+          wx:for="{{quickItems}}"
+          wx:key="*this"
+          bind:tap="onQuickAdd"
+          data-name="{{item}}"
+        >
+          <text>+{{item}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 图标选择弹窗 -->
+  <view class="icon-picker-mask {{showIconPicker ? 'show' : ''}}" bindtap="toggleIconPicker">
+    <view class="icon-picker" catchtap="stopPropagation">
+      <view class="picker-header">
+        <text>选择图标</text>
+        <view class="close-btn" bindtap="toggleIconPicker">×</view>
+      </view>
+      <scroll-view scroll-y class="icon-list">
+        <view class="icon-category" wx:for="{{foodIcons}}" wx:key="category">
+          <view class="category-name">{{item.category}}</view>
+          <view class="category-icons">
+            <view 
+              class="icon-item" 
+              wx:for="{{item.icons}}" 
+              wx:key="*this"
+              wx:for-item="icon"
+              data-icon="{{icon}}"
+              bindtap="onSelectIcon"
+            >
+              {{icon}}
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 底部保存按钮 -->
+  <view class="footer-safe">
+    <button class="save-btn" bind:tap="onSave">保存清单</button>
+  </view>
+</view>

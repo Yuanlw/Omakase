@@ -1,0 +1,186 @@
+/* pages/settings/settings.wxss */
+
+.page-container {
+  min-height: 100vh;
+  background: var(--bg-gray);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 设置组 */
+.settings-group {
+  background: #FFFFFF;
+  margin-bottom: 24rpx;
+}
+
+.group-title {
+  padding: 24rpx 32rpx 12rpx;
+  font-size: 26rpx;
+  color: var(--text-light);
+}
+
+/* 设置项 */
+.setting-item {
+  display: flex;
+  align-items: center;
+  padding: 28rpx 32rpx;
+  border-bottom: 1rpx solid var(--border-color);
+}
+
+.setting-item:last-child {
+  border-bottom: none;
+}
+
+.setting-item:active {
+  background: var(--bg-gray);
+}
+
+.setting-info {
+  flex: 1;
+}
+
+.setting-label {
+  font-size: 32rpx;
+  color: var(--text-color);
+}
+
+.setting-desc {
+  font-size: 24rpx;
+  color: var(--text-light);
+  margin-top: 8rpx;
+}
+
+.check-icon {
+  font-size: 36rpx;
+  color: var(--primary-color);
+  font-weight: bold;
+}
+
+.arrow-icon {
+  font-size: 40rpx;
+  color: var(--text-light);
+}
+
+/* 反馈按钮 - 重置button样式 */
+.feedback-btn {
+  width: 100%;
+  margin: 0;
+  padding: 28rpx 32rpx;
+  background: #FFFFFF;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+  line-height: normal;
+  font-size: inherit;
+}
+
+.feedback-btn::after {
+  border: none;
+}
+
+/* 底部信息 */
+.footer-info {
+  padding: 80rpx 40rpx;
+  text-align: center;
+}
+
+.app-name {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: var(--primary-color);
+  margin-bottom: 12rpx;
+}
+
+.app-slogan {
+  font-size: 26rpx;
+  color: var(--text-light);
+}
+
+/* 弹窗 */
+.modal-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.modal-mask.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modal {
+  width: 600rpx;
+  background: #FFFFFF;
+  border-radius: 24rpx;
+  overflow: hidden;
+  transform: scale(0.8);
+  transition: transform 0.3s ease;
+}
+
+.modal-mask.show .modal {
+  transform: scale(1);
+}
+
+.modal-header {
+  padding: 32rpx;
+  text-align: center;
+  border-bottom: 1rpx solid var(--border-color);
+}
+
+.modal-title {
+  font-size: 36rpx;
+  font-weight: bold;
+  color: var(--text-color);
+}
+
+.modal-content {
+  padding: 40rpx 32rpx;
+}
+
+.input-field {
+  width: 100%;
+  height: 88rpx;
+  padding: 0 24rpx;
+  font-size: 32rpx;
+  text-align: center;
+  letter-spacing: 16rpx;
+  border: 2rpx solid var(--border-color);
+  border-radius: 16rpx;
+  background: var(--bg-gray);
+}
+
+.modal-footer {
+  display: flex;
+  border-top: 1rpx solid var(--border-color);
+}
+
+.modal-btn {
+  flex: 1;
+  height: 100rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  border: none;
+  border-radius: 0;
+  background: #FFFFFF;
+}
+
+.modal-btn.cancel {
+  color: var(--text-light);
+  border-right: 1rpx solid var(--border-color);
+}
+
+.modal-btn.confirm {
+  color: var(--primary-color);
+  font-weight: bold;
+}

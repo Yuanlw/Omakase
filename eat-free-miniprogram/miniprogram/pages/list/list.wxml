@@ -1,0 +1,101 @@
+<!--pages/list/list.wxml-->
+<view class="page-container">
+  <!-- 头部 -->
+  <view class="header">
+    <text class="title">我的清单</text>
+    <view class="add-btn" bindtap="onCreateList">
+      <text>+ 新建</text>
+    </view>
+  </view>
+
+  <!-- 清单列表 -->
+  <view class="list-container">
+    <!-- 预设清单组 -->
+    <view class="section" wx:if="{{presetLists.length > 0}}">
+      <view class="section-title">
+        <text class="section-icon">📋</text>
+        <text>预设清单</text>
+      </view>
+      <view class="list-group">
+        <view
+          class="list-item {{currentListId === item.id ? 'active' : ''}}"
+          wx:for="{{presetLists}}"
+          wx:key="id"
+          bindtap="onSelectList"
+          data-id="{{item.id}}"
+        >
+          <view class="item-info">
+            <view class="item-name">{{item.name}}</view>
+            <view class="item-meta">
+              <text class="item-count">{{item.items.length}}个选项</text>
+              <text class="item-badge" wx:if="{{item.id === currentListId}}">当前</text>
+            </view>
+          </view>
+          <view class="item-actions">
+            <view class="action-btn" catchtap="onEditList" data-id="{{item.id}}">编辑</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 自定义清单组 -->
+    <view class="section">
+      <view class="section-title">
+        <text class="section-icon">✨</text>
+        <text>自定义清单</text>
+      </view>
+
+      <view class="list-group" wx:if="{{customLists.length > 0}}">
+        <view
+          class="list-item {{currentListId === item.id ? 'active' : ''}}"
+          wx:for="{{customLists}}"
+          wx:key="id"
+          bindtap="onSelectList"
+          data-id="{{item.id}}"
+        >
+          <view class="item-info">
+            <view class="item-name">{{item.name}}</view>
+            <view class="item-meta">
+              <text class="item-count">{{item.items.length}}个选项</text>
+              <text class="item-badge" wx:if="{{item.id === currentListId}}">当前</text>
+            </view>
+          </view>
+          <view class="item-actions">
+            <view class="action-btn" catchtap="onEditList" data-id="{{item.id}}">编辑</view>
+            <view class="action-btn danger" catchtap="onDeleteList" data-id="{{item.id}}" data-name="{{item.name}}">删除</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 空状态 -->
+      <view class="empty-state" wx:else>
+        <view class="empty-icon">📝</view>
+        <view class="empty-text">还没有自定义清单</view>
+        <view class="empty-sub">点击右上角「新建」创建属于自己的清单</view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<!-- 新建清单弹窗 -->
+<view class="modal-mask {{showCreateModal ? 'show' : ''}}" bindtap="onCloseCreateModal">
+  <view class="modal" catchtap="stopPropagation">
+    <view class="modal-header">
+      <text class="modal-title">新建清单</text>
+    </view>
+    <view class="modal-content">
+      <input
+        class="input-field"
+        placeholder="请输入清单名称"
+        value="{{newListName}}"
+        bindinput="onInputNewName"
+        focus="{{showCreateModal}}"
+        maxlength="20"
+      />
+    </view>
+    <view class="modal-footer">
+      <button class="modal-btn cancel" bindtap="onCloseCreateModal">取消</button>
+      <button class="modal-btn confirm" bindtap="onConfirmCreate">创建</button>
+    </view>
+  </view>
+</view>

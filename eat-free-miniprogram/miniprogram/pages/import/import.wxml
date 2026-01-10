@@ -1,0 +1,46 @@
+<!--pages/import/import.wxml-->
+<view class="page-container">
+  <!-- 加载中状态 -->
+  <view class="loading-state" wx:if="{{loading}}">
+    <view class="loading-icon"></view>
+    <view class="loading-text">正在加载清单...</view>
+  </view>
+
+  <!-- 错误状态 -->
+  <view class="error-state" wx:elif="{{error}}">
+    <view class="error-icon">❌</view>
+    <view class="error-text">{{error}}</view>
+    <button class="retry-btn" bind:tap="onRetry">重试</button>
+  </view>
+
+  <!-- 清单预览 -->
+  <view class="preview-container" wx:elif="{{listData}}">
+    <view class="preview-header">
+      <view class="share-badge">来自好友分享</view>
+      <view class="list-name">{{listData.name}}</view>
+      <view class="list-count">{{listData.items.length}}个选项</view>
+    </view>
+
+    <view class="preview-items">
+      <view class="items-title">清单内容</view>
+      <scroll-view class="items-scroll" scroll-y>
+        <view 
+          class="item-row"
+          wx:for="{{listData.items}}"
+          wx:key="id"
+        >
+          <text class="item-name">{{item.name}}</text>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="preview-actions">
+      <button class="save-btn" bind:tap="onSaveList">
+        <text>📥 保存到我的清单</text>
+      </button>
+      <button class="try-btn" bind:tap="onTryNow">
+        <text>🎲 立即开始随机</text>
+      </button>
+    </view>
+  </view>
+</view>

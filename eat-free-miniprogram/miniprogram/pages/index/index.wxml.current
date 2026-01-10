@@ -1,0 +1,61 @@
+<view class="page-container">
+  <!-- 顶部：当前清单展示 -->
+  <view class="header" bindtap="onSwitchList">
+    <view class="current-list">
+      <text class="list-name">{{currentList ? currentList.name : '加载中...'}}</text>
+      <text class="list-arrow">▼</text>
+    </view>
+  </view>
+
+  <!-- 中间：老虎机/转盘区域 -->
+  <view class="main-content">
+    <view class="slot-machine">
+      <view class="decoration-left"></view>
+      <view class="slot-display">
+        <text class="slot-text">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
+      </view>
+      <view class="decoration-right"></view>
+    </view>
+  </view>
+
+  <!-- 底部：操作按钮 -->
+  <view class="footer">
+    <button class="btn-random" bindtap="onStartRandom" disabled="{{isAnimating || !hasItems}}">
+      <text class="btn-text">{{isAnimating ? '随机中...' : '开始随机'}}</text>
+    </button>
+    
+    <view class="sub-actions">
+      <button class="btn-edit" bindtap="onEditList">
+        <text>编辑清单</text>
+      </button>
+      <button class="btn-shake" bindtap="onToggleShake">
+        <text>{{shakeEnabled ? '摇一摇: 开' : '摇一摇: 关'}}</text>
+      </button>
+    </view>
+    
+    <view class="tips" wx:if="{{!hasItems}}">
+      <text class="tips-text">当前清单没有选项，请先添加</text>
+    </view>
+  </view>
+
+  <!-- 清单选择弹窗 -->
+  <view class="list-picker-mask {{showListPicker ? 'show' : ''}}" bindtap="onCloseListPicker">
+    <view class="list-picker" catchtap="stopPropagation">
+      <view class="picker-header">
+        <text class="picker-title">切换清单</text>
+        <view class="picker-close" bindtap="onCloseListPicker">×</view>
+      </view>
+      <scroll-view scroll-y class="picker-content">
+        <view class="picker-item {{currentList.id === item.id ? 'active' : ''}}" 
+              wx:for="{{allLists}}" 
+              wx:key="id"
+              data-id="{{item.id}}"
+              bindtap="onSelectList">
+          <text class="picker-item-name">{{item.name}}</text>
+          <text class="picker-item-count">{{item.items.length}}项</text>
+          <text class="picker-item-check" wx:if="{{currentList.id === item.id}}">✓</text>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>
