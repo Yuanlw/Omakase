@@ -36,7 +36,7 @@ page {
 
 .app-title {
   font-size: 40rpx;
-  font-weight: 900;
+  font-weight: 600;
   color: #1f1f1f;
   /* 标题使用统一的衬线体/书法体 */
   font-family: 'STKaiti', 'KaiTi', 'SimKai', 'FangSong', 'Songti SC', serif;
@@ -78,9 +78,10 @@ page {
 }
 
 .list-arrow {
-  font-size: 20rpx;
-  color: #888888;
-  margin-top: 2rpx;
+  font-size: 18rpx;
+  color: #AAAAAA;
+  margin-top: 4rpx;
+  transition: transform 0.2s ease;
 }
 
 /* 主内容区 - 老虎机 */
@@ -184,18 +185,17 @@ page {
 }
 
 .btn-random {
-  /* 用户回滚：高级灰风格 -> 极简银灰风格 */
-  background: linear-gradient(135deg, #F5F5F7 0%, #E0E0E0 100%);
+  /* 极简纯色风格 */
+  background: #ECECEC;
   border-radius: 56rpx;
   border: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, 0.05); /* 极淡的阴影 */
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.04);
   transition: all 0.2s ease;
   position: relative;
   overflow: hidden;
-  /* 字体颜色改为深灰，确保在浅色按钮上清晰 */
   color: #333333;
   font-weight: bold;
   letter-spacing: 4rpx;
@@ -204,8 +204,7 @@ page {
 
 .btn-random:active {
   transform: scale(0.98);
-  background: linear-gradient(135deg, #E0E0E0 0%, #D6D6D6 100%);
-  box-shadow: 0 10rpx 20rpx rgba(0, 0, 0, 0.15);
+  background: #E0E0E0;
 }
 
 /* 按钮文字 */
@@ -468,9 +467,8 @@ page {
   margin-bottom: 24rpx;
   position: relative;
   z-index: 1;
-  /* 尝试模拟毛笔书法风格：使用楷体/宋体，加粗，微倾斜，墨晕阴影 */
+  /* 使用楷体书法风格 */
   font-family: 'STKaiti', 'KaiTi', 'SimKai', 'FangSong', 'Songti SC', serif;
-  font-style: italic; /* 增加一点动感 */
   text-shadow: 4rpx 4rpx 0px rgba(0,0,0,0.1), -2rpx -2rpx 0px rgba(0,0,0,0.05);
   letter-spacing: 6rpx;
 }
@@ -527,8 +525,7 @@ page {
 .btn-confirm {
   width: 100%;
   height: 100rpx;
-  /* background: #1f1f1f; Remove dark bg */
-  color: #333333; /* 深灰文字 */
+  color: #333333;
   border-radius: 50rpx;
   display: flex;
   align-items: center;
@@ -536,17 +533,12 @@ page {
   font-size: 32rpx;
   font-weight: bold;
   letter-spacing: 2rpx;
-  /* 保持一致的极简银灰风格 */
-  box-shadow: 0 20rpx 40rpx rgba(0, 0, 0, 0.05);
-  background: linear-gradient(135deg, #F5F5F7 0%, #E0E0E0 100%);
-  
-  /* 字体保持书法体，因为白字黑底书法体很有质感... 不，这里要现代一点了 */
-  /* font-family: 'STKaiti', 'KaiTi', 'SimKai', 'FangSong', 'Songti SC', serif; */
+  /* 纯色极简风格 */
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.04);
+  background: #ECECEC;
 }
 
 .btn-confirm:active {
   transform: scale(0.95);
-  background: linear-gradient(135deg, #E0E0E0 0%, #D6D6D6 100%);
-  box-shadow: 0 10rpx 20rpx rgba(0, 0, 0, 0.15);
-  opacity: 0.9;
+  background: #E0E0E0;
 }

@@ -86,7 +86,7 @@
       </view>
 
       <view class="result-footer">
-        <button class="btn-confirm" bindtap="onCloseResultModal">OK</button>
+        <button class="btn-confirm" bindtap="onCloseResultModal">好的</button>
       </view>
     </view>
   </view>
