@@ -55,17 +55,27 @@ class OpenAICompatibleAdapter extends LLMAdapter {
 class AdapterFactory {
     static create(aiConfig) {
         // 默认配置 (Official / DeepSeek)
-        // 实际生产环境应该从 process.env 读取加密的 Key
+        // 必须从环境变量读取 API Key，不允许硬编码
+        const apiKeyFromEnv = process.env.DEEPSEEK_KEY;
+
+        if (!apiKeyFromEnv && (!aiConfig || aiConfig.mode !== 'custom')) {
+            console.error('[AdapterFactory] DEEPSEEK_KEY 环境变量未配置！');
+            throw new Error('AI服务配置错误：请在云函数环境变量中配置 DEEPSEEK_KEY');
+        }
+
         const DEFAULT_OFFICIAL_CONFIG = {
             baseUrl: 'https://api.deepseek.com',
-            apiKey: process.env.DEEPSEEK_KEY || 'sk-edd05256e29749508542289669528659', // 这里为了演示方便先硬编码，用户请替换
+            apiKey: apiKeyFromEnv,
             modelName: 'deepseek-chat'
         };
 
         if (aiConfig && aiConfig.mode === 'custom') {
+            if (!aiConfig.customKey) {
+                throw new Error('自定义AI配置错误：必须提供 API Key');
+            }
             return new OpenAICompatibleAdapter({
                 baseUrl: aiConfig.customUrl || DEFAULT_OFFICIAL_CONFIG.baseUrl,
-                apiKey: aiConfig.customKey, // 用户必须提供 Key
+                apiKey: aiConfig.customKey,
                 modelName: aiConfig.customModel || 'deepseek-chat'
             });
         } else {
@@ -80,11 +90,11 @@ class AdapterFactory {
 // ==========================================
 function buildSystemPrompt() {
     return `You are a strict JSON-only API for a food recommendation engine.
-Your goal is to analyze the user's context (time, history) and the available menu tags, then output "recommended weights" for food categories.
+Your goal is to analyze the user's context (time, day of week, history) and the available menu tags, then output "recommended weights" for food categories.
 
 Output Schema:
 {
-  "reasoning": "Brief explanation of why (max 30 words).",
+  "reasoning": "Brief explanation of why (max 50 words).",
   "recommended_tags": {
     "tag_name": 1.5, // >1.0 for boost
     "another_tag": 0.5 // <1.0 for penalty
@@ -93,9 +103,16 @@ Output Schema:
 
 Rules:
 1. ONLY return valid JSON. Do not return markdown code blocks.
-2. Analyze the 'env' (time) and 'history' (anti-fatigue).
-3. If it's morning (6-9am), strictly boost 'breakfast' items.
-4. If usage history shows 'spicy' recently, penalize 'spicy'.
+2. Analyze the 'env' (time, day_of_week) and 'history' (anti-fatigue + preference).
+3. If it's morning (6-10am), strictly boost 'breakfast' items.
+4. If usage history shows a tag (e.g. 'spicy') in the last 2-3 days, penalize that tag.
+5. **Weekly Reset Pattern**: Human eating habits often reset weekly. Something rejected on Monday may be desired again by Friday. Don't over-penalize items from earlier in the same week.
+6. **Weekday vs Weekend**: Weekday lunches favor 'quick' and 'lunch' tags. Weekends favor 'feast', 'social', 'dinner' tags.
+7. **Fatigue Decay**: The penalty for recently eaten food should decay over time:
+   - Day 0-1: Heavy penalty (0.2-0.3)
+   - Day 2-3: Moderate penalty (0.5-0.6)
+   - Day 4+: Minimal or no penalty (0.8-1.0)
+8. Look for patterns in history: if user consistently eats a certain type on specific days, boost that type.
 `;
 }
 
