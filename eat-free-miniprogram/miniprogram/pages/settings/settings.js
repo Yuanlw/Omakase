@@ -11,10 +11,19 @@ Page({
         settings: {
             vibrationEnabled: true,
             shakeEnabled: true,
+            useAI: false,
+            aiConfig: {
+                mode: 'official',
+                provider: 'deepseek',
+                customModel: '',
+                customKey: '',
+                customUrl: ''
+            },
             defaultPlatform: 'meituan'
         },
         showImportModal: false,
-        importCode: ''
+        importCode: '',
+        showAboutModal: false
     },
 
     /**
@@ -63,6 +72,103 @@ Page({
         this.setData({
             'settings.shakeEnabled': enabled
         })
+    },
+
+    /**
+     * 切换 AI 模式
+     */
+    onToggleAI: function (e) {
+        const enabled = e.detail.value
+        storage.updateSetting('useAI', enabled)
+        this.setData({
+            'settings.useAI': enabled
+        })
+
+        if (enabled) {
+            wx.showToast({
+                title: 'AI 引擎已启动',
+                icon: 'none'
+            })
+        }
+    },
+
+    /**
+     * 切换 AI 模式来源 (官方/自定义)
+     */
+    onStrategyChange: function (e) {
+        // 从 data-mode 属性获取值 (bindtap 事件)
+        const mode = e.currentTarget.dataset.mode;
+        if (!mode) return; // 防御性检查
+        const newConfig = { ...this.data.settings.aiConfig, mode: mode };
+        this._updateAIConfig(newConfig);
+    },
+
+    /**
+     * 输入配置信息
+     */
+    onInputUrl: function (e) {
+        const val = e.detail.value;
+        const newConfig = { ...this.data.settings.aiConfig, customUrl: val };
+        this._updateAIConfig(newConfig);
+    },
+    onInputKey: function (e) {
+        const val = e.detail.value;
+        const newConfig = { ...this.data.settings.aiConfig, customKey: val };
+        this._updateAIConfig(newConfig);
+    },
+    onInputModel: function (e) {
+        const val = e.detail.value;
+        const newConfig = { ...this.data.settings.aiConfig, customModel: val };
+        this._updateAIConfig(newConfig);
+    },
+
+    /**
+     * 内部方法：统一更新 aiConfig 并保存
+     */
+    _updateAIConfig: function (newConfig) {
+        this.setData({
+            'settings.aiConfig': newConfig
+        });
+        storage.updateSetting('aiConfig', newConfig);
+    },
+
+    /**
+     * 快速填充预设
+     */
+    onFillPreset: function (e) {
+        const provider = e.currentTarget.dataset.provider;
+        let preset = {};
+
+        switch (provider) {
+            case 'deepseek':
+                preset = {
+                    customUrl: 'https://api.deepseek.com',
+                    customModel: 'deepseek-chat'
+                };
+                break;
+            case 'aliyun': // Qwen
+                preset = {
+                    customUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+                    customModel: 'qwen-turbo'
+                };
+                break;
+            case 'zhipu': // GLM
+                preset = {
+                    customUrl: 'https://open.bigmodel.cn/api/paas/v4/',
+                    customModel: 'glm-4'
+                };
+                break;
+        }
+
+        if (preset.customUrl) {
+            const newConfig = {
+                ...this.data.settings.aiConfig,
+                ...preset,
+                mode: 'custom' // 强制切到自定义以显示填入的值
+            };
+            this._updateAIConfig(newConfig);
+            wx.showToast({ title: '已填充预设', icon: 'none' });
+        }
     },
 
     /**
@@ -189,11 +295,14 @@ Page({
      * 关于页面
      */
     onAbout: function () {
-        wx.showModal({
-            title: '关于 Omakase',
-            content: '版本：1.0.0\n\n一款帮助你解决"今天吃什么"难题的小工具。\n\n灵感来自日本料理中的"お任せ"（Omakase），意为"交给厨师决定"。',
-            showCancel: false
-        })
+        this.setData({ showAboutModal: true })
+    },
+
+    /**
+     * 关闭关于弹窗
+     */
+    onCloseAboutModal: function () {
+        this.setData({ showAboutModal: false })
     },
 
     /**

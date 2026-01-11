@@ -1,3 +1,4 @@
 {
-    "navigationBarTitleText": "导入清单"
+    "navigationBarTitleText": "导入清单",
+    "navigationStyle": "default"
 }

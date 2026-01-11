@@ -5,48 +5,66 @@
 
 /* 全局CSS变量 */
 page {
-  /* 新主题色 - Gemini/Blue 风格 */
+  /* --- Brand Colors (Gemini/Blue Style) --- */
   --primary-color: #4facfe;      /* 主色调-亮蓝 */
   --secondary-color: #00f2fe;    /* 辅助色-青色 */
   --accent-color: #764ba2;       /* 强调色-深紫 */
   
+  /* Text Colors */
   --text-color: #1f1f1f;         /* 文字色-深黑 */
   --text-light: #888888;         /* 浅色文字-灰色 */
   --text-white: #FFFFFF;         /* 白色文字 */
   
+  /* Backgrounds */
   --bg-color: #F7F8FA;           /* 背景色-浅灰 */
   --bg-white: #FFFFFF;           /* 背景色-白 */
   --bg-gray: #F0F2F5;            /* 灰色背景 */
   
   --border-color: #E6E8EB;       /* 边框颜色 */
   
+  /* Functional Colors */
   --success-color: #34A853;      /* 成功色-谷歌绿 */
   --error-color: #EA4335;        /* 错误色-谷歌红 */
   --warning-color: #FBBC05;      /* 警告色-谷歌黄 */
   --info-color: #4285F4;         /* 信息色-谷歌蓝 */
+
+  /* --- iOS System Colors (For Settings Icons/Accents) --- */
+  --ios-blue: #007AFF;
+  --ios-green: #34C759;
+  --ios-indigo: #5856D6;
+  --ios-orange: #FF9500;
+  --ios-red: #FF3B30;
+  --ios-gray: #8E8E93;
+  --ios-separator: #C6C6C8;
+
+  /* Semantic Mappings for Settings Page Compatibility */
+  --ios-bg-base: var(--bg-gray);       
+  --ios-bg-elevated: var(--bg-white);
+  --ios-text-primary: var(--text-color);
+  --ios-text-secondary: var(--text-light);
   
-  /* 间距 */
+  /* Spacing */
   --spacing-xs: 8rpx;
   --spacing-sm: 16rpx;
   --spacing-md: 24rpx;
   --spacing-lg: 32rpx;
   --spacing-xl: 48rpx;
   
-  /* 圆角 - 更圆润 */
+  /* Radius */
   --radius-sm: 12rpx;
-  --radius-md: 20rpx;
+  --radius-md: 20rpx;     
   --radius-lg: 32rpx;
+  --radius-xl: 40rpx;
   --radius-round: 999rpx;
   
-  /* 字体大小 */
-  --font-xs: 24rpx;
-  --font-sm: 28rpx;
-  --font-md: 32rpx;
+  /* Fonts */
+  --font-xs: 24rpx;       
+  --font-sm: 28rpx;       
+  --font-md: 32rpx;       
   --font-lg: 36rpx;
   --font-xl: 48rpx;
-  --font-xxl: 64rpx;
   
-  /* 阴影 - 更柔和 */
+  /* Shadows - Original Soft Shadows */
   --shadow-sm: 0 2rpx 10rpx rgba(0, 0, 0, 0.05);
   --shadow-md: 0 8rpx 24rpx rgba(0, 0, 0, 0.08);
   --shadow-lg: 0 16rpx 48rpx rgba(0, 0, 0, 0.12);

@@ -154,12 +154,10 @@ Page({
             icon: 'success'
         })
 
-        // 跳转到编辑页面
-        setTimeout(() => {
-            wx.navigateTo({
-                url: `/pages/edit/edit?id=${newList.id}`
-            })
-        }, 500)
+        // 立即跳转到编辑页面
+        wx.navigateTo({
+            url: `/pages/edit/edit?id=${newList.id}`
+        })
     },
 
     /**

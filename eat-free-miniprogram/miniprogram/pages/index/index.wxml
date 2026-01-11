@@ -19,7 +19,8 @@
     <view class="slot-machine">
       <view class="decoration-left"></view>
       <view class="slot-display">
-        <text class="slot-text {{isAnimating ? '' : textClass}}">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
+        <!-- 动画中显示图标；弹窗显示时保持图标；弹窗关闭后显示文字 -->
+        <text class="slot-text {{isAnimating || showResultModal ? '' : textClass}}">{{isAnimating ? animationText : (showResultModal ? displayIcon : (displayText || '今天吃什么？'))}}</text>
       </view>
       <view class="decoration-right"></view>
     </view>
@@ -31,13 +32,11 @@
       <text class="btn-text">{{isAnimating ? '觅食中...' : '开始觅食'}}</text>
     </button>
 
-    <view class="sub-actions">
-      <button class="btn-edit" bindtap="onEditList">
-        <text>调整菜单</text>
-      </button>
-      <button class="btn-shake {{shakeEnabled ? 'active' : ''}}" bindtap="onToggleShake">
-        <text>摇一摇</text>
-      </button>
+    <!-- 功能按钮区 - 从中间分裂展开 -->
+    <view class="split-actions {{showActions ? 'expanded' : 'collapsed'}}">
+      <view class="split-btn left {{showActions ? 'show' : ''}}" bindtap="onEditList">调整菜单</view>
+      <view class="split-btn center {{shakeEnabled ? 'active' : ''}}" bindtap="{{showActions ? 'onToggleShake' : 'onToggleActions'}}">{{showActions ? '摇一摇' : '•••'}}</view>
+      <view class="split-btn right {{showActions ? 'show' : ''}}" bindtap="onOpenSettings">设置</view>
     </view>
 
     <view class="tips" wx:if="{{!hasItems}}">
@@ -86,7 +85,8 @@
       </view>
 
       <view class="result-footer">
-        <button class="btn-confirm" bindtap="onCloseResultModal">好的</button>
+        <button class="btn-retry" bindtap="onRetryRandom">换一个</button>
+        <button class="btn-confirm" bindtap="onAcceptResult">好的</button>
       </view>
     </view>
   </view>

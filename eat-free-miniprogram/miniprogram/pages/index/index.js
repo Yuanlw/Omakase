@@ -1,11 +1,24 @@
 console.log('Index JS: start loading')
 let listManager = null;
 let storage = null;
+let baseEngine = null;
+let historyManager = null;
+let decision = null;
+let aiEngine = null;
+
 try {
     listManager = require('../../utils/list-manager')
     console.log('Index JS: required listManager')
     storage = require('../../utils/storage')
     console.log('Index JS: required storage')
+    baseEngine = require('../../utils/base-engine')
+    console.log('Index JS: required baseEngine')
+    historyManager = require('../../utils/history-manager')
+    console.log('Index JS: required historyManager')
+    decision = require('../../utils/decision')
+    console.log('Index JS: required decision')
+    aiEngine = require('../../utils/ai-engine')
+    console.log('Index JS: required aiEngine')
 } catch (e) {
     console.error('Index JS: require failed', e)
 }
@@ -31,7 +44,9 @@ Page({
         statusBarHeight: 20,
         navBarHeight: 44,
         menuButtonHeight: 32,
-        menuButtonTop: 26
+        menuButtonTop: 26,
+        showDropdown: false, // 三点菜单下拉状态
+        showActions: false // 底部功能按钮展开状态
     },
 
     onLoad: function () {
@@ -106,6 +121,12 @@ Page({
             currentList: currentList,
             hasItems: currentList && currentList.items && currentList.items.filter(i => i.enabled).length > 0
         })
+
+        // Trigger AI Prefetch if enabled
+        const settings = storage.getSettings()
+        if (settings.useAI && currentList && currentList.items) {
+            aiEngine.prefetchWeights(currentList.items);
+        }
     },
 
     /**
@@ -205,41 +226,102 @@ Page({
     stopRandom: function (items) {
         // Final Haptic
         if (this.data.shakeEnabled) {
-            wx.vibrateLong() // Or heavy short
+            wx.vibrateLong()
         }
 
-        // 最终结果
-        const finalIndex = Math.floor(Math.random() * items.length)
-        const result = items[finalIndex]
+        // 1. 策略分发 (Strategy Dispatch)
+        const settings = storage.getSettings()
+        let weightedItems = null;
+
+        if (settings.useAI) {
+            weightedItems = aiEngine.calculateWeights(items);
+            if (!weightedItems) {
+                console.log('Index JS: AI not ready, fallback to Base');
+                weightedItems = baseEngine.calculateWeights(items);
+            }
+        } else {
+            weightedItems = baseEngine.calculateWeights(items);
+        }
+
+        console.log('Weighted Items:', weightedItems.map(i => `${i.name}:${i.weight}`));
+
+        // 2. 进行加权随机选择
+        let result = decision.weightedRandomPick(weightedItems);
+
+        if (!result) {
+            const finalIndex = Math.floor(Math.random() * items.length);
+            result = items[finalIndex];
+        }
+
+        // 3. 记录历史
+        historyManager.add(result);
+
         const icon = this.getIconForFood(result)
 
+        // 保存结果用于关闭弹窗后显示
+        this._pendingResult = {
+            name: result.name,
+            icon: icon,
+            textClass: this.getTextLengthClass(result.name)
+        }
+
+        // 同时：停止动画 + 显示弹窗 + 设置弹窗内容
+        // 关键：displayIcon 用于弹窗期间老虎机显示的图标
         this.setData({
             isAnimating: false,
-            displayText: result.name, // 恢复显示文字
+            showResultModal: true,
+            displayText: result.name,
             displayIcon: icon,
-            animationText: icon,
             textClass: this.getTextLengthClass(result.name)
         })
 
-        // 显示自定义日式弹窗
-        setTimeout(() => {
-            this.setData({
-                showResultModal: true
-            })
-            // Success haptic when modal shows (conditional)
-            if (this.data.shakeEnabled) {
-                wx.vibrateShort({ type: 'success' })
-            }
-        }, 300)
+        if (this.data.shakeEnabled) {
+            wx.vibrateShort({ type: 'success' })
+        }
     },
 
     /**
-     * 关闭结果弹窗
+     * 接受推荐结果（点击"好的"）
+     */
+    onAcceptResult: function () {
+        // 更新历史记录为"接受"
+        historyManager.updateLastAccepted(true)
+
+        // 关闭弹窗，老虎机显示结果
+        const pending = this._pendingResult
+        this.setData({
+            showResultModal: false,
+            displayText: pending ? pending.name : this.data.displayText,
+            displayIcon: pending ? pending.icon : this.data.displayIcon
+        })
+        this._pendingResult = null
+    },
+
+    /**
+     * 换一个（点击"换一个"）
+     */
+    onRetryRandom: function () {
+        // 更新当前历史记录为"拒绝"
+        historyManager.updateLastAccepted(false)
+
+        // 关闭当前弹窗
+        this.setData({ showResultModal: false })
+
+        // 轻微震动反馈
+        wx.vibrateShort({ type: 'light' })
+
+        // 重新开始随机
+        setTimeout(() => {
+            this.onStartRandom()
+        }, 100)
+    },
+
+    /**
+     * 关闭结果弹窗（点击遮罩层）
      */
     onCloseResultModal: function () {
-        this.setData({
-            showResultModal: false
-        })
+        // 点击遮罩关闭时，视为接受
+        this.onAcceptResult()
     },
 
     /**
@@ -319,6 +401,54 @@ Page({
         }
     },
 
+    /**
+     * 切换三点菜单
+     */
+    onToggleMenu: function () {
+        this.setData({
+            showDropdown: !this.data.showDropdown
+        })
+    },
+
+    /**
+     * 切换底部功能按钮展开/收起
+     */
+    onToggleActions: function () {
+        const newState = !this.data.showActions
+        this.setData({
+            showActions: newState
+        })
+
+        // 展开后3秒自动收回
+        if (newState) {
+            if (this.autoCollapseTimer) {
+                clearTimeout(this.autoCollapseTimer)
+            }
+            this.autoCollapseTimer = setTimeout(() => {
+                this.setData({ showActions: false })
+            }, 3000)
+        }
+    },
+
+    /**
+     * 关闭下拉菜单
+     */
+    onCloseDropdown: function () {
+        this.setData({
+            showDropdown: false
+        })
+    },
+
+    /**
+     * 打开设置页
+     */
+    onOpenSettings: function () {
+        this.setData({ showDropdown: false })
+        wx.navigateTo({
+            url: '/pages/settings/settings'
+        })
+    },
+
     stopPropagation: function () {
         // 阻止冒泡
     },
@@ -347,24 +477,39 @@ Page({
         const name = typeof itemOrName === 'string' ? itemOrName : itemOrName.name
 
         const iconMap = {
-            '面': '🍜', '粉': '🍜', '拉面': '🍜', '乌冬': '🍜',
+            // 面食类
+            '面': '🍜', '粉': '🍜', '拉面': '🍜', '乌冬': '🍜', '小面': '🍜',
+            '刀削面': '🍜', '热干面': '🍜', '炸酱面': '🍜', '意面': '🍝',
+            // 米饭类
             '饭': '🍚', '米': '🍚', '便当': '🍱', '盖浇': '🍛', '炒饭': '🍛',
+            '煲仔饭': '🍲', '黄焖鸡': '🍲',
+            // 火锅/烫类
             '火锅': '🥘', '锅': '🥘', '冒菜': '🥘', '麻辣烫': '🥣',
+            // 烧烤类
             '烧烤': '🍢', '串': '🍢', '烤肉': '🥩',
+            // 快餐类
             '汉堡': '🍔', '麦当劳': '🍔', '肯德基': '🍗', '炸鸡': '🍗',
-            '披萨': '🍕',
-            '寿司': '🍣', '日料': '🍱', '刺身': '🐟',
-            '沙拉': '🥗', '轻食': '🥗', '凉菜': '🥗',
-            '面包': '🍞', '蛋糕': '🍰', '甜点': '🧁', '下午茶': '☕',
-            '奶茶': '🧋', '咖啡': '☕', '果汁': '🍹', '可乐': '🥤',
-            '牛排': '🥩', '肉': '🥩',
-            '鱼': '🐟', '海鲜': '🦞', '虾': '🦐', '蟹': '🦀',
+            '沙县': '🥟', '披萨': '🍕',
+            // 日韩料理
+            '寿司': '🍣', '日料': '🍱', '刺身': '🐟', '韩餐': '🍲', '韩式': '🍲',
+            // 西餐
+            '西餐': '🥩', '牛排': '🥩',
+            // 轻食沙拉
+            '沙拉': '🥗', '轻食': '🥗', '凉菜': '🥗', '鸡胸肉': '🍗',
+            '三明治': '🥪', '全麦': '🍞', '蔬菜汤': '🥣',
+            // 甜品饮料
+            '面包': '🍞', '蛋糕': '🍰', '甜点': '🧁', '甜品': '🧁', '下午茶': '☕',
+            '奶茶': '🧋', '咖啡': '☕', '果汁': '🍹', '可乐': '🥤', '酸奶': '🥛',
+            // 肉类海鲜
+            '肉': '🥩', '鱼': '🐟', '海鲜': '🦞', '虾': '🦐', '蟹': '🦀',
+            // 中式点心
             '饺子': '🥟', '混沌': '🥟', '包子': '🥯',
-            '麻辣': '🌶️', '川菜': '🌶️', '湘菜': '🌶️',
-            '水果': '🍎',
-            '冰淇淋': '🍦', '雪糕': '🍦',
-            '薯条': '🍟',
-            '三明治': '🥪'
+            // 口味菜系
+            '麻辣': '🌶️', '川菜': '🌶️', '湘菜': '🌶️', '粤菜': '🍲',
+            // 水果甜品
+            '水果': '🍎', '冰淇淋': '🍦', '雪糕': '🍦',
+            // 小食
+            '薯条': '🍟'
         }
 
         // 1. 完全匹配

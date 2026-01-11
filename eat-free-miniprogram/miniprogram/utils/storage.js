@@ -150,6 +150,14 @@ function getSettings() {
     const defaultSettings = {
         vibrationEnabled: true,
         shakeEnabled: true,
+        useAI: false, // AI 开关
+        aiConfig: {
+            mode: 'official', // 'official' | 'custom'
+            provider: 'deepseek', // 'deepseek' | 'qwen' | 'glm' | 'other' (用于快速填充)
+            customModel: '',
+            customKey: '',
+            customUrl: ''
+        },
         animationSpeed: 'normal',
         defaultPlatform: 'meituan'
     }

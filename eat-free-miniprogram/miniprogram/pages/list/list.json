@@ -1,3 +1,4 @@
 {
-    "navigationBarTitleText": "清单管理"
+    "navigationBarTitleText": "清单管理",
+    "navigationStyle": "default"
 }
