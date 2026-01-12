@@ -728,7 +728,145 @@ page {
   background: #ECECEC;
 }
 
+
 .btn-confirm:active {
   transform: scale(0.95);
   background: #E0E0E0;
+}
+
+/* === 注入灵魂：动画特效 === */
+
+/* 落地回弹动效 */
+@keyframes slotBounce {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.2); opacity: 1; }
+  80% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+.slot-text.bounce-in {
+  animation: slotBounce 0.6s cubic-bezier(0.215, 0.61, 0.355, 1) forwards;
+}
+
+/* === Ultimate Impact (注入灵魂 3.0) === */
+
+/* === Playful & Smooth (注入灵魂 4.0 - 有趣且丝滑) === */
+
+/* 1. 移除全屏闪光/暴力震动，改用轻微Q弹震动 */
+@keyframes shakeJelly {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.05) rotate(2deg); }
+  50% { transform: scale(1.05) rotate(-2deg); }
+  75% { transform: scale(1.02) rotate(1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.slot-machine.impact-shake {
+  animation: shakeJelly 0.5s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+/* 2. 闪光特效改为柔和的光晕 (Glow) */
+.slot-display::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 70%);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.slot-display.impact-flash::after {
+  animation: glowFade 0.6s ease-out forwards;
+}
+
+@keyframes glowFade {
+  0% { opacity: 0; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+/* 3. 弹窗 Q弹登场 (Jelly Pop) */
+.result-modal-mask.show .result-modal {
+  transform: scale(1);
+  animation: jellyPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes jellyPop {
+  0% { opacity: 0; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.05); } 
+  80% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+
+/* 4. 文字果冻特效 (Text Jelly) */
+.slot-text.winner {
+  color: #D32F2F; 
+  font-weight: 900;
+  /* 有趣的果冻跳动 */
+  animation: rubberBand 0.8s both;
+  /* 柔和的投影 */
+  text-shadow: 4rpx 4rpx 0px rgba(0,0,0,0.1); 
+}
+
+@keyframes rubberBand {
+  0% { transform: scale3d(1, 1, 1); }
+  30% { transform: scale3d(1.25, 0.75, 1); }
+  40% { transform: scale3d(0.75, 1.25, 1); }
+  50% { transform: scale3d(1.15, 0.85, 1); }
+  65% { transform: scale3d(0.95, 1.05, 1); }
+  75% { transform: scale3d(1.05, 0.95, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+
+/* 5. 撒花粒子特效 (纯CSS模拟) */
+.result-icon {
+  position: relative;
+  z-index: 10;
+  /* 图标也动起来 */
+  animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.result-icon::before, .result-icon::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 粒子动画需要配合 JS 的 class 触发，或者直接挂在 result-icon 出现时 */
+/* 这里简单模拟两组粒子 */
+.result-modal-mask.show .result-icon::before {
+  background: #FFD700;
+  box-shadow: 20rpx -30rpx 0 #FF6B6B, -20rpx -30rpx 0 #4ECDC4, 0 -40rpx 0 #FFE66D;
+  animation: confettiBang 0.6s ease-out 0.2s forwards;
+}
+
+.result-modal-mask.show .result-icon::after {
+  background: #4ECDC4;
+  box-shadow: 30rpx 20rpx 0 #FF6B6B, -30rpx 20rpx 0 #FFE66D;
+  animation: confettiBang 0.6s ease-out 0.3s forwards;
+}
+
+@keyframes confettiBang {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(6); opacity: 0; }
+}
+
+/* 转动时的动效：丝滑模糊 */
+.slot-text.blur {
+  filter: blur(2px);
+  transform: scale(0.95);
+  transition: all 0.1s linear;
 }

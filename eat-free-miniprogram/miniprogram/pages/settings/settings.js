@@ -23,7 +23,18 @@ Page({
         },
         showImportModal: false,
         importCode: '',
-        showAboutModal: false
+        showAboutModal: false,
+        showFeedModal: false,
+        feedCode: '',
+        feedResult: { emoji: '🍗', name: '一个大鸡腿', desc: '加餐加餐' },
+        feedOptions: [
+            { emoji: '☕️', name: '一杯冰美式', desc: '提神醒脑' },
+            { emoji: '🍗', name: '一个大鸡腿', desc: '加餐加餐' },
+            { emoji: '🍰', name: '一块小蛋糕', desc: '甜份补给' },
+            { emoji: '🍜', name: '一碗热拉面', desc: '碳水快乐' },
+            { emoji: '🔋', name: '一节五号电池', desc: '鼠标没电了' },
+            { emoji: '⚡', name: '服务器电费', desc: '为了爱发电' }
+        ]
     },
 
     /**
@@ -342,6 +353,73 @@ Page({
      */
     stopPropagation: function () {
         // 空函数
+    },
+
+    /**
+     * 投食/赞赏
+     */
+    onFeedDev: function () {
+        const options = this.data.feedOptions;
+        const randomIndex = Math.floor(Math.random() * options.length);
+        const result = options[randomIndex];
+
+        // 生成唯一暗号：YYMMDD（6位日期）+ 4位随机字母
+        const now = new Date();
+        const yy = String(now.getFullYear()).slice(-2);
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const datePart = yy + mm + dd;
+
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // 去掉易混淆的 I O
+        let randomPart = '';
+        for (let i = 0; i < 4; i++) {
+            randomPart += chars[Math.floor(Math.random() * chars.length)];
+        }
+        const feedCode = datePart + randomPart;
+
+        wx.showLoading({ title: '正在决定...' });
+
+        setTimeout(() => {
+            wx.hideLoading();
+            this.setData({
+                feedResult: result,
+                feedCode: feedCode,
+                showFeedModal: true
+            });
+            wx.vibrateShort({ type: 'light' });
+        }, 600);
+    },
+
+    /**
+     * 关闭投食弹窗
+     */
+    onCloseFeedModal: function () {
+        this.setData({ showFeedModal: false });
+    },
+
+    /**
+     * 预览赞赏码 - 引导长按
+     */
+    onPreviewRewardCode: function () {
+        wx.showToast({
+            title: '长按图片可保存',
+            icon: 'none'
+        });
+    },
+
+    /**
+     * 复制暗号
+     */
+    onCopyFeedCode: function () {
+        wx.setClipboardData({
+            data: this.data.feedCode,
+            success: () => {
+                wx.showToast({
+                    title: '暗号已复制',
+                    icon: 'success'
+                });
+            }
+        });
     },
 
     /**

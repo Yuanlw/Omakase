@@ -39,6 +39,8 @@ Page({
         timer: null,
         showResultModal: false, // 新增结果弹窗控制
         displayIcon: '', // 新增展示图标
+        impactClass: '', // 容器震动类
+        flashClass: '',  // 闪光类
 
         // 导航栏相关
         statusBarHeight: 20,
@@ -160,58 +162,55 @@ Page({
             return
         }
 
-        // Haptic Feedback on Start (conditionally)
+        // Haptic Feedback on Start
         if (this.data.shakeEnabled) {
             wx.vibrateShort({ type: 'heavy' })
         }
 
-        this.setData({ isAnimating: true })
+        this.setData({
+            isAnimating: true,
+            textClass: 'blur', // 运动模糊
+            impactClass: '', // 重置震动
+            flashClass: ''   // 重置闪光
+        })
 
         // Animation Configuration
         let count = 0
-        const initialInterval = 50 // Start fast
-        const maxInterval = 300 // End slow
-        const totalSteps = 30 // Total changes
+        const initialInterval = 50
+        const totalSteps = 50 // 再增加一点步数，拉长张力
         let currentInterval = initialInterval
 
         const runAnimationStep = () => {
             const index = Math.floor(Math.random() * validItems.length)
             const item = validItems[index]
-            const icon = this.getIconForFood(item)
 
-            // During animation, we might just show icon or name? 
-            // Original code showed icon. The plan says "text looks not detailed enough". 
-            // Wait, standard slot machine shows items. 
-            // Looking at previous code: animationText: this.getIconForFood(validItems[index])
-            // It seems during animation it shows ICONS.
-            // But the user complaint is likely about the FINAL TEXT result or if they choose to show text during animation?
-            // Actually, the user screenshot shows "米线米粉" which is text.
-            // If the user refers to the result text, I should fix that.
-            // During animation, it is usually icons based on existing code.
-            // Let's keep animation as icons for now, unless requested otherwise.
-            // But wait, if I change animation to text it might be better?
-            // The user screenshot provided is likely the RESULT modal or the main slot display showing text.
-            // Let's assume the issue is mainly about the text display phases.
+            // 改变：转动时显示【文字名称】而非图标，消除最后变身的突兀感
+            const name = item.name
+
+            // 动态模糊逻辑：
+            // 前 70% 高速转动 -> 模糊 (看不清，只有速度感)
+            // 后 30% 减速 -> 清晰 (让用户看清“哎呀过去了...”)
+            const isSlowingDown = count > totalSteps * 0.7
+            let animClass = isSlowingDown ? '' : 'blur'
+            animClass += ' ' + this.getTextLengthClass(name)
 
             this.setData({
-                animationText: icon
-                // typically icons are short, so maybe no class needed for animation if it's just emoji
+                animationText: name,
+                textClass: animClass
             })
 
-            // Light vibration locally every few frames for "ticking" feel (optional, careful with performance)
-            if (count % 3 === 0) {
-                // wx.vibrateShort({ type: 'light' }) // Can be too much on some devices, kept commented out
+            // 齿轮感：每一步都轻微震动 (Tic)
+            if (this.data.shakeEnabled && count % 2 === 0) {
+                wx.vibrateShort({ type: 'light' })
             }
 
             count++
             if (count >= totalSteps) {
-                // Final Step
                 this.stopRandom(validItems)
             } else {
-                // Easing: Linear slow down or Quadratic
-                // Simple easing: increase interval
+                // 指数型减速 w/ tail
                 if (count > totalSteps * 0.6) {
-                    currentInterval += 20 // Slow down
+                    currentInterval *= 1.15 // 减速更明显一点
                 }
                 setTimeout(runAnimationStep, currentInterval)
             }
@@ -224,12 +223,7 @@ Page({
      * 停止随机，展示结果
      */
     stopRandom: function (items) {
-        // Final Haptic
-        if (this.data.shakeEnabled) {
-            wx.vibrateLong()
-        }
-
-        // 1. 策略分发 (Strategy Dispatch)
+        // 1. 策略分发
         const settings = storage.getSettings()
         let weightedItems = null;
 
@@ -243,11 +237,8 @@ Page({
             weightedItems = baseEngine.calculateWeights(items);
         }
 
-        console.log('Weighted Items:', weightedItems.map(i => `${i.name}:${i.weight}`));
-
-        // 2. 进行加权随机选择
+        // 2. 加权随机
         let result = decision.weightedRandomPick(weightedItems);
-
         if (!result) {
             const finalIndex = Math.floor(Math.random() * items.length);
             result = items[finalIndex];
@@ -256,28 +247,53 @@ Page({
         // 3. 记录历史
         historyManager.add(result);
 
+        // 准备显示数据
         const icon = this.getIconForFood(result)
+        const name = result.name
 
-        // 保存结果用于关闭弹窗后显示
         this._pendingResult = {
-            name: result.name,
+            name: name,
             icon: icon,
-            textClass: this.getTextLengthClass(result.name)
+            textClass: this.getTextLengthClass(name)
         }
 
-        // 同时：停止动画 + 显示弹窗 + 设置弹窗内容
-        // 关键：displayIcon 用于弹窗期间老虎机显示的图标
+        // === 核心修改：分阶段展示 ===
+
+        // 阶段一：落地 (The Reveal)
+        // 停止动画，在老虎机上直接显示文字结果，并播放回弹动画
+        // 增加 'winner' 类来实现高亮/发光效果
         this.setData({
             isAnimating: false,
-            showResultModal: true,
-            displayText: result.name,
+            // 此时 showResultModal 仍为 false，UI会显示 displayText
+            displayText: name,
             displayIcon: icon,
-            textClass: this.getTextLengthClass(result.name)
+            textClass: this.getTextLengthClass(name) + ' winner', // 触发 slotSlam 动画
+            impactClass: 'impact-shake', // 触发容器剧烈震动
+            flashClass: 'impact-flash'   // 触发白光闪烁
         })
 
+        // 注入灵魂：重震动反馈 (Thud!)
         if (this.data.shakeEnabled) {
-            wx.vibrateShort({ type: 'success' })
+            wx.vibrateShort({ type: 'heavy' })
+            // iPhone Taptic Engine "success" 也是不错的选择
+            // wx.vibrateShort({ type: 'success' }) 
         }
+
+        // 阶段二：停顿 (The Pause)
+        // 给用户 800ms 时间看清并确认"它停在这儿了"
+        if (this.resultTimer) clearTimeout(this.resultTimer)
+
+        this.resultTimer = setTimeout(() => {
+            // 阶段三：出票 (The Receipt)
+            // 弹出结果详情页
+            this.setData({
+                showResultModal: true
+            })
+            // 弹窗出来的轻微反馈
+            if (this.data.shakeEnabled) {
+                wx.vibrateShort({ type: 'light' })
+            }
+        }, 800)
     },
 
     /**

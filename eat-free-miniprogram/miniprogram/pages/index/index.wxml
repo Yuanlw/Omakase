@@ -16,11 +16,12 @@
 
   <!-- 中间：老虎机/转盘区域 -->
   <view class="main-content">
-    <view class="slot-machine">
+    <view class="slot-machine {{impactClass}}">
       <view class="decoration-left"></view>
-      <view class="slot-display">
+      <view class="slot-display {{flashClass}}">
         <!-- 动画中显示图标；弹窗显示时保持图标；弹窗关闭后显示文字 -->
-        <text class="slot-text {{isAnimating || showResultModal ? '' : textClass}}">{{isAnimating ? animationText : (showResultModal ? displayIcon : (displayText || '今天吃什么？'))}}</text>
+        <!-- 动画中显示图标；停止后显示结果文本 -->
+        <text class="slot-text {{textClass}}">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
       </view>
       <view class="decoration-right"></view>
     </view>

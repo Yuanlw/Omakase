@@ -188,6 +188,23 @@
     </view>
   </view>
 
+  <!-- 投食/赞赏 -->
+  <view class="ios-list-group feed-dev-group">
+    <view class="ios-list-container">
+      <view class="ios-cell ios-cell-access feed-dev-cell" bindtap="onFeedDev">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">🍗</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">给开发者加鸡腿</view>
+        </view>
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+    </view>
+  </view>
+
   <!-- 底部Slogan -->
   <view class="footer-info">
     <view class="app-name">Omakase</view>
@@ -260,5 +277,41 @@
       <text class="footer-text">Made with ❤️</text>
       <button class="about-close-btn" bindtap="onCloseAboutModal">知道了</button>
     </view>
+  </view>
+</view>
+
+<!-- 投食弹窗 -->
+<view class="feed-modal-mask {{showFeedModal ? 'show' : ''}}" bindtap="onCloseFeedModal">
+  <view class="feed-modal" catchtap="stopPropagation">
+    <!-- 顶部装饰 -->
+    <view class="feed-decoration">
+      <text class="feed-emoji">{{feedResult.emoji}}</text>
+    </view>
+    
+    <!-- 内容 -->
+    <view class="feed-content">
+      <view class="feed-title">已决定给开发者投喂</view>
+      <view class="feed-result">{{feedResult.name}}</view>
+      <view class="feed-subtitle">{{feedResult.desc}}</view>
+    </view>
+    
+    <!-- 赞赏码 -->
+    <view class="feed-qrcode" bindtap="onPreviewRewardCode">
+      <image class="qrcode-image" src="/images/reward.jpg" mode="aspectFit" show-menu-by-longpress="{{true}}"></image>
+      <view class="qrcode-hint">长按图片可保存或识别</view>
+    </view>
+    
+    <!-- 暗号区域 -->
+    <view class="feed-code-section">
+      <view class="code-label">付款时请备注暗号</view>
+      <view class="code-box" bindtap="onCopyFeedCode">
+        <text class="code-text">{{feedCode}}</text>
+        <text class="code-copy">复制</text>
+      </view>
+      <view class="code-tip">💡 保存好暗号，后期凭此获得福利哦~</view>
+    </view>
+    
+    <!-- 关闭按钮 -->
+    <button class="feed-close-btn" bindtap="onCloseFeedModal">下次一定</button>
   </view>
 </view>

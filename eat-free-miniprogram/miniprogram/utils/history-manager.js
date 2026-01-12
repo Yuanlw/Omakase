@@ -6,6 +6,7 @@ class HistoryManager {
     constructor() {
         this.STORAGE_KEY = 'omakase_decision_history';
         this.MAX_HISTORY = 100; // 最多保留100条记录
+        this.DEDUP_WINDOW_MS = 5 * 60 * 1000; // 5分钟时间窗口去重
     }
 
     /**
@@ -16,12 +17,30 @@ class HistoryManager {
     add(item, accepted = null) {
         try {
             const history = this.getAll();
+            const now = Date.now();
+
+            // 时间窗口去重：5分钟内的选择视为"同一顿饭"，覆盖之前的记录，只保留最终选择
+            const lastRecord = history[0];
+            if (lastRecord && (now - lastRecord.timestamp) < this.DEDUP_WINDOW_MS) {
+                // 覆盖已有记录（同一顿饭只保留最终选择）
+                lastRecord.itemId = item.id;
+                lastRecord.name = item.name;
+                lastRecord.tags = item.tags || [];
+                lastRecord.timestamp = now;
+                lastRecord.accepted = accepted;
+                wx.setStorageSync(this.STORAGE_KEY, history);
+                console.log('History: replaced with final choice (same meal)', item.name);
+                return lastRecord;
+            }
+
+            // 正常新增
             const record = {
                 itemId: item.id,
                 name: item.name,
-                timestamp: Date.now(),
+                timestamp: now,
                 tags: item.tags || [],
-                accepted: accepted  // 新增：用户反馈
+                accepted: accepted,
+                synced: false  // 预留：用于未来云同步
             };
 
             // 插入头部
