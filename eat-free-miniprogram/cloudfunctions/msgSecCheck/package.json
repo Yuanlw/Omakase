@@ -1,0 +1,11 @@
+{
+  "name": "msgSecCheck",
+  "version": "1.0.0",
+  "description": "Text Content Security Check",
+  "main": "index.js",
+  "author": "Omakase",
+  "license": "ISC",
+  "dependencies": {
+    "wx-server-sdk": "latest"
+  }
+}

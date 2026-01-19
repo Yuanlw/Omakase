@@ -33,6 +33,7 @@ Page({
         isAnimating: false,
         hasItems: false,
         shakeEnabled: true,
+        vibrationEnabled: true,
         showListPicker: false,
 
         // 动画相关
@@ -86,10 +87,11 @@ Page({
             return
         }
 
-        // 读取摇一摇设置
+        // 读取设置
         const settings = storage.getSettings()
         this.setData({
-            shakeEnabled: settings.shakeEnabled
+            shakeEnabled: settings.shakeEnabled,
+            vibrationEnabled: settings.vibrationEnabled
         })
 
         // 监听摇一摇
@@ -163,7 +165,7 @@ Page({
         }
 
         // Haptic Feedback on Start
-        if (this.data.shakeEnabled) {
+        if (this.data.vibrationEnabled) {
             wx.vibrateShort({ type: 'heavy' })
         }
 
@@ -184,23 +186,30 @@ Page({
             const index = Math.floor(Math.random() * validItems.length)
             const item = validItems[index]
 
-            // 改变：转动时显示【文字名称】而非图标，消除最后变身的突兀感
-            const name = item.name
-
-            // 动态模糊逻辑：
-            // 前 70% 高速转动 -> 模糊 (看不清，只有速度感)
-            // 后 30% 减速 -> 清晰 (让用户看清“哎呀过去了...”)
+            // 分阶段显示策略：
+            // 前 70% 高速转动 -> 显示 Emoji (看不清，只有色彩晃动感)
+            // 后 30% 减速 -> 显示文字 (让用户看清"要停在谁身上")
             const isSlowingDown = count > totalSteps * 0.7
+
+            let displayContent
+            if (isSlowingDown) {
+                displayContent = item.name
+            } else {
+                displayContent = this.getIconForFood(item)
+            }
+
+            // 动态模糊逻辑：高速模糊，减速清晰
             let animClass = isSlowingDown ? '' : 'blur'
-            animClass += ' ' + this.getTextLengthClass(name)
+            animClass += ' ' + this.getTextLengthClass(isSlowingDown ? item.name : displayContent)
 
             this.setData({
-                animationText: name,
+                animationText: displayContent,
                 textClass: animClass
             })
 
+
             // 齿轮感：每一步都轻微震动 (Tic)
-            if (this.data.shakeEnabled && count % 2 === 0) {
+            if (this.data.vibrationEnabled && count % 2 === 0) {
                 wx.vibrateShort({ type: 'light' })
             }
 
@@ -273,7 +282,7 @@ Page({
         })
 
         // 注入灵魂：重震动反馈 (Thud!)
-        if (this.data.shakeEnabled) {
+        if (this.data.vibrationEnabled) {
             wx.vibrateShort({ type: 'heavy' })
             // iPhone Taptic Engine "success" 也是不错的选择
             // wx.vibrateShort({ type: 'success' }) 
@@ -290,7 +299,7 @@ Page({
                 showResultModal: true
             })
             // 弹窗出来的轻微反馈
-            if (this.data.shakeEnabled) {
+            if (this.data.vibrationEnabled) {
                 wx.vibrateShort({ type: 'light' })
             }
         }, 800)
@@ -362,7 +371,11 @@ Page({
      */
     startAccelListen: function () {
         wx.onAccelerometerChange((res) => {
-            if (!this.data.shakeEnabled || this.data.isAnimating) return
+            // 三种情况不响应摇一摇：
+            // 1. 摇一摇功能已关闭
+            // 2. 老虎机正在转动
+            // 3. 结果弹窗正在显示（关键！防止弹窗下老虎机继续转动）
+            if (!this.data.shakeEnabled || this.data.isAnimating || this.data.showResultModal) return
 
             if (Math.abs(res.x) > 1 || Math.abs(res.y) > 1) {
                 // 简单的防抖动
@@ -476,7 +489,7 @@ Page({
         return {
             title: '今天吃什么？点一下，Omakase 3秒帮你决定！',
             path: '/pages/index/index',
-            imageUrl: '/images/share-cover.png' // 建议后续让设计师提供专用分享图，尺寸 5:4
+            imageUrl: '/images/share-card.png' // 建议后续让设计师提供专用分享图，尺寸 5:4
         }
     },
 

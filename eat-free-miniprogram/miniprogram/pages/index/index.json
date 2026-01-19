@@ -1,4 +1,5 @@
 {
     "navigationBarTitleText": "吃饭自由",
-    "enablePullDownRefresh": true
+    "enablePullDownRefresh": false,
+    "disableScroll": true
 }

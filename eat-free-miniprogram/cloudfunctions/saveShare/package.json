@@ -1,0 +1,12 @@
+{
+    "name": "saveShare",
+    "version": "1.0.0",
+    "description": "记录分享保存",
+    "main": "index.js",
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+    }
+}

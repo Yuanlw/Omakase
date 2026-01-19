@@ -258,19 +258,18 @@
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
   background: rgba(0,0,0,0.4);
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   opacity: 0;
-  visibility: hidden;
-  transition: all 0.2s;
+  transition: opacity 0.2s;
   backdrop-filter: blur(4px);
 }
 
 .modal-mask.show {
+  display: flex;
   opacity: 1;
-  visibility: visible;
 }
 
 .modal {
@@ -705,6 +704,11 @@
   transition: opacity 0.2s;
 }
 .code-copy:active { opacity: 0.8; }
+
+.code-copy.copied {
+  background: #AEAEB2;
+  box-shadow: none;
+}
 
 .code-tip {
   font-size: 20rpx;

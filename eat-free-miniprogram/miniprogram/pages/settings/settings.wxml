@@ -213,26 +213,28 @@
 </view>
 
 <!-- 导入分享码弹窗 -->
-<view class="modal-mask {{showImportModal ? 'show' : ''}}" bind:tap="onCloseImportModal">
-  <view class="modal" catchtap="stopPropagation">
-    <view class="modal-header">
-      <text class="modal-title">导入清单</text>
-    </view>
-    <view class="modal-content">
-      <input 
-        class="input-field"
-        placeholder="请输入6位分享码"
-        value="{{importCode}}"
-        bindinput="onInputImportCode"
-        maxlength="6"
-      />
-    </view>
-    <view class="modal-footer">
-      <button class="modal-btn cancel" bind:tap="onCloseImportModal">取消</button>
-      <button class="modal-btn confirm" bind:tap="onConfirmImport">导入</button>
+<block wx:if="{{showImportModal}}">
+  <view class="modal-mask show" bind:tap="onCloseImportModal">
+    <view class="modal" catchtap="stopPropagation">
+      <view class="modal-header">
+        <text class="modal-title">导入清单</text>
+      </view>
+      <view class="modal-content">
+        <input 
+          class="input-field"
+          value="{{importCode}}"
+          bindinput="onInputImportCode"
+          maxlength="6"
+          focus="{{true}}"
+        />
+      </view>
+      <view class="modal-footer">
+        <button class="modal-btn cancel" bind:tap="onCloseImportModal">取消</button>
+        <button class="modal-btn confirm" bind:tap="onConfirmImport">导入</button>
+      </view>
     </view>
   </view>
-</view>
+</block>
 
 <!-- 关于弹窗 (精致版) -->
 <view class="about-modal-mask {{showAboutModal ? 'show' : ''}}" bindtap="onCloseAboutModal">
@@ -298,15 +300,15 @@
     <!-- 赞赏码 -->
     <view class="feed-qrcode" bindtap="onPreviewRewardCode">
       <image class="qrcode-image" src="/images/reward.jpg" mode="aspectFit" show-menu-by-longpress="{{true}}"></image>
-      <view class="qrcode-hint">长按图片可保存或识别</view>
+
     </view>
     
     <!-- 暗号区域 -->
     <view class="feed-code-section">
       <view class="code-label">付款时请备注暗号</view>
-      <view class="code-box" bindtap="onCopyFeedCode">
-        <text class="code-text">{{feedCode}}</text>
-        <text class="code-copy">复制</text>
+      <view class="code-box">
+        <text class="code-text" selectable="{{true}}" user-select="{{true}}">{{feedCode}}</text>
+        <text class="code-copy {{feedCodeCopied ? 'copied' : ''}}" catchtap="onCopyFeedCode">{{feedCodeCopied ? '已复制' : '复制'}}</text>
       </view>
       <view class="code-tip">💡 保存好暗号，后期凭此获得福利哦~</view>
     </view>

@@ -14,9 +14,9 @@
     </view>
   </view>
 
-  <!-- 中间：老虎机/转盘区域 -->
+  <!-- 中间：老虎机/转盘区域 (点击可开始) -->
   <view class="main-content">
-    <view class="slot-machine {{impactClass}}">
+    <view class="slot-machine {{impactClass}}" bindtap="onStartRandom">
       <view class="decoration-left"></view>
       <view class="slot-display {{flashClass}}">
         <!-- 动画中显示图标；弹窗显示时保持图标；弹窗关闭后显示文字 -->
@@ -25,14 +25,12 @@
       </view>
       <view class="decoration-right"></view>
     </view>
+    <!-- 品牌Slogan -->
+    <view class="slot-slogan">3秒决定吃什么</view>
   </view>
 
   <!-- 底部：操作按钮 -->
   <view class="footer">
-    <button class="btn-random" bindtap="onStartRandom" disabled="{{isAnimating || !hasItems}}">
-      <text class="btn-text">{{isAnimating ? '觅食中...' : '开始觅食'}}</text>
-    </button>
-
     <!-- 功能按钮区 - 从中间分裂展开 -->
     <view class="split-actions {{showActions ? 'expanded' : 'collapsed'}}">
       <view class="split-btn left {{showActions ? 'show' : ''}}" bindtap="onEditList">调整菜单</view>
@@ -49,7 +47,7 @@
   <view class="list-picker-mask {{showListPicker ? 'show' : ''}}" bindtap="onCloseListPicker">
     <view class="list-picker" catchtap="stopPropagation">
       <view class="picker-header">
-        <text class="picker-title">切换清单</text>
+        <text class="picker-title">选择菜单</text>
         <view class="picker-close" bindtap="onCloseListPicker">×</view>
       </view>
       <scroll-view scroll-y class="picker-content">

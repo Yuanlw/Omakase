@@ -54,9 +54,9 @@ Page({
                     quickItems: quickItems
                 })
 
-                // 设置导航栏标题
+                // 设置导航栏标题 (统一用"编辑菜单")
                 wx.setNavigationBarTitle({
-                    title: list.type === 'preset' ? '编辑预设清单' : '编辑清单'
+                    title: '编辑菜单'
                 })
             } else {
                 wx.showToast({
@@ -161,9 +161,13 @@ Page({
     },
 
     /**
-     * 添加选项
+     * 添加选项 (含防抖处理)
      */
     onAddItem: async function () {
+        // 防抖处理：防止快速连续点击
+        if (this._isAdding) return
+        this._isAdding = true
+
         const name = this.data.newItemName.trim()
 
         if (!name) {
@@ -171,6 +175,7 @@ Page({
                 title: '请输入名称',
                 icon: 'none'
             })
+            this._isAdding = false
             return
         }
 
@@ -179,6 +184,7 @@ Page({
                 title: '名称最多12个字',
                 icon: 'none'
             })
+            this._isAdding = false
             return
         }
 
@@ -189,6 +195,7 @@ Page({
                 title: '该选项已存在',
                 icon: 'none'
             })
+            this._isAdding = false
             return
         }
 
@@ -201,6 +208,7 @@ Page({
                 content: '您输入的内容包含违规信息，请修改后重试',
                 showCancel: false
             })
+            this._isAdding = false
             return
         }
 
@@ -228,6 +236,11 @@ Page({
             title: '已添加',
             icon: 'success'
         })
+
+        // 防抖：延迟解锁，防止快速连续添加
+        setTimeout(() => {
+            this._isAdding = false
+        }, 300)
     },
 
     /**

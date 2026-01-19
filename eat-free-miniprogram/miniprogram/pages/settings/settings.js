@@ -26,6 +26,7 @@ Page({
         showAboutModal: false,
         showFeedModal: false,
         feedCode: '',
+        feedCodeCopied: false,
         feedResult: { emoji: '🍗', name: '一个大鸡腿', desc: '加餐加餐' },
         feedOptions: [
             { emoji: '☕️', name: '一杯冰美式', desc: '提神醒脑' },
@@ -384,6 +385,7 @@ Page({
             this.setData({
                 feedResult: result,
                 feedCode: feedCode,
+                feedCodeCopied: false,
                 showFeedModal: true
             });
             wx.vibrateShort({ type: 'light' });
@@ -398,12 +400,12 @@ Page({
     },
 
     /**
-     * 预览赞赏码 - 引导长按
+     * 预览赞赏码 - 全屏预览支持识别二维码
      */
     onPreviewRewardCode: function () {
-        wx.showToast({
-            title: '长按图片可保存',
-            icon: 'none'
+        wx.previewImage({
+            current: '/images/reward.jpg',
+            urls: ['/images/reward.jpg']
         });
     },
 
@@ -411,13 +413,23 @@ Page({
      * 复制暗号
      */
     onCopyFeedCode: function () {
+        const code = this.data.feedCode;
+
+        // 防护：确保暗号存在
+        if (!code) {
+            wx.showToast({ title: '暗号生成失败', icon: 'none' });
+            return;
+        }
+
         wx.setClipboardData({
-            data: this.data.feedCode,
+            data: code,
             success: () => {
-                wx.showToast({
-                    title: '暗号已复制',
-                    icon: 'success'
-                });
+                this.setData({ feedCodeCopied: true });
+                // 微信会自动弹出"内容已复制"提示，无需额外 Toast
+            },
+            fail: (err) => {
+                console.error('复制失败:', err);
+                wx.showToast({ title: '复制失败，请手动复制', icon: 'none' });
             }
         });
     },
@@ -429,7 +441,7 @@ Page({
         return {
             title: '今天吃什么？点一下，Omakase 3秒帮你决定！',
             path: '/pages/index/index',
-            imageUrl: '/images/share-cover.png'
+            imageUrl: '/images/share-card.png'
         }
     }
 })
