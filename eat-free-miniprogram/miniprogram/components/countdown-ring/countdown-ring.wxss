@@ -1,0 +1,51 @@
+/* components/countdown-ring/countdown-ring.wxss */
+.countdown-ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ring-svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.progress-ring {
+  transition: stroke-dashoffset 0.3s ease;
+}
+
+.center-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.seconds {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #5856D6;
+  line-height: 1;
+}
+
+.unit {
+  font-size: 20rpx;
+  color: #8E8E93;
+  margin-top: 4rpx;
+}
+
+/* 紧急状态（小于 10 秒）*/
+.countdown-ring.urgent .seconds {
+  color: #FF6B6B;
+  animation: pulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.1); }
+}

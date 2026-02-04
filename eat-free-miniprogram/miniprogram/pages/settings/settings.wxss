@@ -130,6 +130,54 @@
   border: none;
 }
 
+/* ===== 个人资料区域 - Premium Design ===== */
+.profile-cell {
+  padding: 30rpx 32rpx !important;
+  min-height: auto !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.avatar-display {
+  width: 120rpx;
+  height: 120rpx;
+  flex-shrink: 0;
+}
+
+.profile-avatar {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background: #F2F2F7;
+}
+
+.profile-avatar-placeholder {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background: #E5E5EA;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 60rpx;
+  color: #8E8E93;
+}
+
+.profile-info {
+  flex: 1;
+  margin-left: 32rpx;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.profile-nickname {
+  font-size: 36rpx;
+  font-weight: 500;
+  color: #000000;
+  line-height: normal;
+}
+
 /* AI Configuration Panel (Nested) */
 .ios-cell-nested-config {
   display: block !important;
@@ -742,3 +790,182 @@
   background: #E5E5EA;
   color: #636366;
 }
+
+/* ===== 个人资料引导弹窗 (Minimalist) ===== */
+.profile-guide-modal {
+  width: 600rpx;
+  background: #FFFFFF;
+  border-radius: 48rpx;
+  overflow: hidden;
+  box-shadow: 0 40rpx 120rpx rgba(0,0,0,0.15);
+  transform: scale(0.95);
+  transition: all 0.25s cubic-bezier(0.2, 0, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-mask.show .profile-guide-modal {
+  transform: scale(1);
+}
+
+.guide-header {
+  padding: 64rpx 48rpx 32rpx;
+  text-align: center;
+}
+
+.guide-title {
+  display: block;
+  font-size: 42rpx;
+  font-weight: 700;
+  color: #000000;
+  margin-bottom: 12rpx;
+  letter-spacing: -0.5rpx;
+}
+
+.guide-subtitle {
+  display: block;
+  font-size: 26rpx;
+  color: #8E8E93;
+}
+
+.guide-content {
+  padding: 16rpx 56rpx 48rpx;
+  flex: 1;
+}
+
+/* Avatar Section */
+.guide-avatar-section {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 48rpx;
+  width: 100%;
+}
+
+.guide-avatar-btn {
+  width: 180rpx !important;
+  height: 180rpx !important;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  border-radius: 50%;
+  flex-shrink: 0; /* Critical fix for oval shape */
+}
+
+.guide-avatar-btn::after { border: none; }
+
+.guide-avatar-img {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 50%;
+  border: 1rpx solid rgba(0,0,0,0.05); /* Very subtle border */
+  box-sizing: border-box;
+}
+
+.guide-avatar-placeholder {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 50%;
+  background: #F5F5F7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.guide-avatar-icon {
+  font-size: 64rpx;
+  margin-bottom: 10rpx;
+  opacity: 0.8;
+  filter: grayscale(100%); /* Remove color */
+}
+
+.guide-avatar-hint {
+  font-size: 22rpx;
+  color: #8E8E93;
+  font-weight: 500;
+}
+
+/* Input Section */
+.guide-nickname-section {
+  width: 100%;
+}
+
+.guide-nickname-input {
+  width: 100%;
+  height: 104rpx;
+  background: #F5F5F7;
+  border-radius: 28rpx;
+  padding: 0 32rpx;
+  font-size: 34rpx;
+  font-weight: 500;
+  text-align: center;
+  box-sizing: border-box;
+  color: #1D1D1F;
+  border: none;
+}
+
+.guide-nickname-input:focus {
+  background: #F0F0F2;
+}
+
+/* Footer & Buttons - Vertical Layout */
+.guide-footer {
+  display: flex;
+  flex-direction: column;
+  padding: 0 56rpx 56rpx;
+  gap: 24rpx;
+}
+
+/* Primary Button (Save) */
+.guide-btn-save {
+  width: 100%;
+  height: 104rpx;
+  background: #007AFF; /* iOS Blue - Premium & Standard */
+  color: #FFFFFF;
+  font-size: 34rpx; /* Slightly larger for better balance */
+  font-weight: 600;
+  border-radius: 52rpx;
+  border: none;
+  
+  /* Flexbox for perfect centering */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  
+  box-shadow: none;
+  transition: opacity 0.2s;
+}
+
+.guide-btn-save:active {
+  opacity: 0.8;
+  transform: scale(0.99); /* Subtle press effect */
+}
+
+.guide-btn-save::after { border: none; }
+
+/* Secondary Button (Skip) */
+.guide-btn-skip {
+  width: 100%;
+  height: auto;
+  min-height: 48rpx;
+  background: transparent;
+  color: #8E8E93;
+  font-size: 28rpx;
+  font-weight: 500;
+  border-radius: 0;
+  border: none;
+  line-height: 1.5;
+  margin: 0;
+  padding: 12rpx 0;
+}
+
+.guide-btn-skip:active {
+  background: transparent;
+  opacity: 0.6;
+  color: #8E8E93;
+}
+
+.guide-btn-skip::after { border: none; }

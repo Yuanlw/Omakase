@@ -1,0 +1,95 @@
+<view class="outer-container">
+  <!-- 自定义导航栏 -->
+  <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
+    <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
+      <view class="nav-back" bindtap="onBack">
+        <text class="back-chevron">‹</text>
+      </view>
+      <text class="nav-title">数据洞察</text>
+    </view>
+  </view>
+
+  <scroll-view class="content-scroll" scroll-y wx:if="{{hasData}}" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+      <view class="content-wrapper">
+        
+        <!-- 头部概览 -->
+        <view class="header-card">
+            <view class="header-bg-decoration"></view>
+            <view class="total-count">{{totalDecisions}}</view>
+            <view class="total-label">次完美决策</view>
+            <view class="header-desc">Data Insights</view>
+        </view>
+
+        <!-- 最爱食物 Top 5 -->
+        <view class="chart-widget">
+            <view class="widget-header">
+                <view class="widget-icon gold-bg">🏆</view>
+                <text class="widget-title">最爱榜单 Top 5</text>
+            </view>
+            <view class="bar-list">
+                <view class="bar-item" wx:for="{{favItems}}" wx:key="name">
+                    <view class="bar-info">
+                        <text class="bar-name">{{index + 1}}. {{item.name}}</text>
+                        <text class="bar-count">{{item.count}}次</text>
+                    </view>
+                    <view class="progress-bg">
+                        <view class="progress-fill gold" style="width: {{item.percent}}%"></view>
+                    </view>
+                </view>
+            </view>
+        </view>
+
+        <!-- 口味偏好 -->
+        <view class="chart-widget">
+            <view class="widget-header">
+                <view class="widget-icon orange-bg">🌶️</view>
+                <text class="widget-title">口味偏好</text>
+            </view>
+            
+            <view class="tag-cloud" wx:if="{{favTags.length > 0}}">
+                <view class="tag-stat" wx:for="{{favTags}}" wx:key="name">
+                    <text class="tag-name">{{item.name}}</text>
+                    <view class="tag-bar-container">
+                        <view class="progress-fill orange" style="width: {{item.percent}}%"></view>
+                    </view>
+                    <text class="tag-percent">{{item.percent}}%</text>
+                </view>
+            </view>
+            <view class="empty-chart-tip" wx:else>暂无标签数据</view>
+        </view>
+
+        <!-- 时段分布 -->
+        <view class="chart-widget">
+            <view class="widget-header">
+                <view class="widget-icon teal-bg">⏰</view>
+                <text class="widget-title">用餐时段分布</text>
+            </view>
+            
+            <view class="period-grid">
+                <view class="period-item" wx:for="{{periodStats}}" wx:key="name">
+                    <view class="period-bar-wrapper">
+                        <view class="period-bar">
+                            <view class="period-fill" style="height: {{item.percent}}%"></view>
+                        </view>
+                        <text class="period-count" wx:if="{{item.count > 0}}">{{item.count}}</text>
+                    </view>
+                    <view class="period-name">{{item.name}}</view>
+                    <view class="period-icon-small">{{item.icon}}</view>
+                </view>
+            </view>
+        </view>
+
+        <view class="footer-tip">数据基于本地历史记录分析</view>
+        <view class="footer-spacer"></view>
+
+      </view>
+  </scroll-view>
+
+<!-- 无数据状态 -->
+<view class="empty-state" wx:else style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+  <view class="empty-icon">📊</view>
+  <view class="empty-text">暂无足够的数据</view>
+  <view class="empty-subtext">多用几次再来查看分析报告吧</view>
+  <navigator url="/pages/index/index" open-type="switchTab" class="btn-go-home">去决定</navigator>
+</view>
+</view>

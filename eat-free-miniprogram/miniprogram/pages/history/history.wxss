@@ -1,0 +1,263 @@
+/* 全局容器 */
+.page-container {
+    min-height: 100vh;
+    background: var(--ios-bg-base); 
+    display: flex;
+    flex-direction: column;
+}
+
+/* === 自定义导航栏 === */
+.custom-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 100;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 1rpx 0 rgba(0,0,0,0.05);
+}
+
+.nav-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 0 16px;
+}
+
+.nav-back {
+    position: absolute;
+    left: 16px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding-right: 20rpx;
+}
+
+.back-chevron {
+    font-size: 56rpx;
+    font-weight: 300;
+    color: #333;
+    line-height: 1;
+}
+
+.nav-title {
+    font-size: 34rpx;
+    font-weight: 600;
+    color: #333;
+}
+
+/* === 内容区域 === */
+.content-wrapper {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+/* 空状态 */
+.empty-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding-bottom: 200rpx;
+}
+
+.empty-icon {
+    font-size: 100rpx;
+    margin-bottom: 32rpx;
+    opacity: 0.3;
+}
+
+.empty-text {
+    font-size: 32rpx;
+    color: var(--text-color);
+    font-weight: 500;
+    margin-bottom: 12rpx;
+}
+
+.empty-hint {
+    font-size: 26rpx;
+    color: var(--text-light);
+}
+
+/* === iOS Grouped List Style === */
+.history-list {
+    flex: 1;
+    height: 1px;
+}
+
+.list-padding {
+    padding: 32rpx 0 64rpx; /* Top padding, bottom for footer */
+}
+
+.ios-list-group {
+    margin-bottom: 40rpx;
+    width: 100%;
+}
+
+.ios-list-header {
+    padding: 0 48rpx 16rpx;
+    display: flex;
+    align-items: baseline;
+    gap: 16rpx;
+}
+
+.header-main {
+    font-size: 32rpx;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.header-sub {
+    font-size: 24rpx;
+    color: var(--text-light);
+    font-weight: 400;
+}
+
+.ios-list-container {
+    background: var(--bg-white);
+    border-radius: 40rpx;
+    margin: 0 32rpx;
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+}
+
+/* Cell Style */
+.ios-cell {
+    display: flex;
+    align-items: center;
+    padding: 24rpx 32rpx;
+    background: var(--bg-white);
+    position: relative;
+    min-height: 110rpx;
+    transition: background 0.2s;
+}
+
+.cell-hover {
+    background-color: #FAFAFA;
+}
+
+.cell-rejected {
+    opacity: 0.6;
+    filter: grayscale(0.5);
+    background: #FAFAFA;
+}
+
+/* Separator Line */
+.ios-cell::after {
+    content: "";
+    position: absolute;
+    left: 120rpx; /* Align with text start */
+    right: 0;
+    bottom: 0;
+    height: 1rpx;
+    background-color: var(--bg-gray);
+    transform: scaleY(0.5);
+}
+
+.ios-cell:last-child::after {
+    display: none;
+}
+
+/* Icon */
+.ios-cell-icon-container {
+    width: 72rpx;
+    height: 72rpx;
+    background: #F2F2F7;
+    border-radius: 20rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-right: 24rpx;
+    flex-shrink: 0;
+}
+
+.food-icon {
+    font-size: 40rpx;
+}
+
+/* Body */
+.ios-cell-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-right: 20rpx;
+}
+
+.cell-top {
+    display: flex;
+    align-items: center;
+    margin-bottom: 8rpx;
+}
+
+.food-name {
+    font-size: 30rpx;
+    font-weight: 600;
+    color: var(--text-color);
+    margin-right: 16rpx;
+}
+
+.time-badge {
+    font-size: 22rpx;
+    color: var(--text-light);
+    background: #F5F5F5;
+    padding: 2rpx 10rpx;
+    border-radius: 8rpx;
+}
+
+.cell-bottom {
+    font-size: 24rpx;
+    color: var(--text-light);
+}
+
+.tags-row text {
+    display: inline-block;
+}
+
+/* Status (Right Side) */
+.ios-cell-ft {
+    flex-shrink: 0;
+}
+
+.status-indicator {
+    font-size: 24rpx;
+    font-weight: 600;
+    padding: 6rpx 16rpx;
+    border-radius: 24rpx;
+}
+
+.status-accepted {
+    color: #34C759;
+    background: rgba(52, 199, 89, 0.1);
+}
+
+.status-rejected {
+    color: #FF3B30;
+    background: rgba(255, 59, 48, 0.1);
+}
+
+.status-pending {
+    color: #8E8E93;
+    background: rgba(142, 142, 147, 0.1);
+}
+
+/* Footer Link */
+.footer-action {
+    margin-top: 40rpx;
+    text-align: center;
+}
+
+.ios-list-footer-link {
+    display: inline-block;
+    font-size: 26rpx;
+    color: var(--primary-color); /* Blue link style */
+    padding: 20rpx 40rpx;
+}
+
+.ios-list-footer-link:active {
+    opacity: 0.6;
+}

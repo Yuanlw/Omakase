@@ -3,14 +3,23 @@
   <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
     <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
       <text class="app-title">Omakase</text>
+      <!-- 饭搭子入口 -->
+      <view class="nav-multi-btn" bindtap="onEnterMultiMode">
+        <text class="nav-multi-icon">👥</text>
+      </view>
     </view>
   </view>
 
   <!-- 头部 - 当前清单 (增加顶部margin适配导航栏) -->
-  <view class="header" bindtap="onSwitchList" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
-    <view class="current-list">
+  <view class="header" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+    <view class="current-list" bindtap="onSwitchList">
       <text class="list-name">{{currentList ? currentList.name : '加载中...'}}</text>
       <text class="list-arrow">▼</text>
+    </view>
+    <!-- v2.0: 标签筛选按钮 -->
+    <view class="filter-btn {{selectedTags.length > 0 ? 'active' : ''}}" bindtap="onOpenTagFilter" wx:if="{{availableTags.length > 0}}">
+      <text class="filter-icon">🏷️</text>
+      <text class="filter-badge" wx:if="{{selectedTags.length > 0}}">{{selectedTags.length}}</text>
     </view>
   </view>
 
@@ -61,6 +70,11 @@
           <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
         </view>
       </scroll-view>
+      <!-- 新建菜单按钮 -->
+      <view class="picker-create-btn" bindtap="onCreateList">
+        <text class="picker-create-icon">＋</text>
+        <text class="picker-create-text">新建菜单</text>
+      </view>
     </view>
   </view>
 
@@ -86,6 +100,42 @@
       <view class="result-footer">
         <button class="btn-retry" bindtap="onRetryRandom">换一个</button>
         <button class="btn-confirm" bindtap="onAcceptResult">好的</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- v2.0: 标签筛选弹窗 -->
+  <view class="tag-filter-mask {{showTagFilter ? 'show' : ''}}" bindtap="onCloseTagFilter">
+    <view class="tag-filter-panel" catchtap="stopPropagation">
+      <view class="tag-filter-header">
+        <text class="tag-filter-title">🏷️ 今天想吃什么？</text>
+        <view class="tag-filter-close" bindtap="onCloseTagFilter">×</view>
+      </view>
+
+      <view class="tag-filter-hint">选择标签，只从匹配的选项中推荐</view>
+
+      <scroll-view scroll-y class="tag-filter-content">
+        <view class="tag-grid">
+          <view 
+            class="tag-item {{selectedTags.indexOf(tag) > -1 ? 'selected' : ''}}"
+            wx:for="{{availableTags}}"
+            wx:for-item="tag"
+            wx:key="*this"
+            data-tag="{{tag}}"
+            bindtap="onToggleTag"
+          >
+            {{tagDisplayNames[tag] || tag}}
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="tag-filter-footer">
+        <button class="btn-clear-tags" bindtap="onClearTags" wx:if="{{selectedTags.length > 0}}">
+          清空筛选
+        </button>
+        <button class="btn-confirm-tags" bindtap="onConfirmTagFilter">
+          确认 {{selectedTags.length > 0 ? '(' + selectedTags.length + ')' : ''}}
+        </button>
       </view>
     </view>
   </view>

@@ -1,0 +1,207 @@
+<!--pages/multi-lobby/multi-lobby.wxml-->
+<view class="page-container">
+    <!-- 操作区域：创建/加入 (Grouped List) -->
+    <!-- 操作区域：创建/加入 (Card Grid) -->
+    <!-- Hero Action Area (Soft Modern - Refined) -->
+    <view class="hero-action-area">
+        <!-- 创建房间 -->
+        <view class="hero-card create" bindtap="handleCreateRoom">
+            <view class="hero-card-icon-container">
+                <text class="hero-icon-symbol">+</text>
+            </view>
+            <view class="hero-card-content">
+                <text class="hero-title">创建房间</text>
+                <text class="hero-desc">Create Room</text>
+            </view>
+        </view>
+        
+        <!-- 加入房间 -->
+        <view class="hero-card join" bindtap="onOpenJoinModal">
+            <view class="hero-card-icon-container">
+                <text class="hero-icon-symbol">🔍</text>
+            </view>
+            <view class="hero-card-content">
+                <text class="hero-title">加入房间</text>
+                <text class="hero-desc">Join Room</text>
+            </view>
+        </view>
+    </view>
+    <view class="ios-list-footer" style="text-align: center; margin-top: -10rpx; margin-bottom: 40rpx;">创建房间并邀请好友，或者输入房间码加入。</view>
+
+    <!-- 我的房间 - 加载中状态 -->
+    <view class="glass-list-wrapper" wx:if="{{isLoadingRooms && myRooms.length === 0}}">
+        <view class="glass-blur-bg"></view>
+        <view class="ios-list-container">
+            <view class="glass-header">
+                <text class="glass-header-title">My Rooms</text>
+            </view>
+            <view class="glass-list-content">
+                <view class="ios-cell" style="justify-content: center; padding: 40rpx;">
+                    <text style="color: #999; font-size: 28rpx;">加载中...</text>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <!-- 我的房间列表 (Glassy Container) -->
+    <view class="glass-list-wrapper" wx:if="{{myRooms.length > 0}}">
+        <!-- Background Blur Decoration -->
+        <view class="glass-blur-bg"></view>
+        
+        <view class="ios-list-container">
+            <view class="glass-header">
+                <text class="glass-header-title">My Rooms</text>
+            </view>
+            
+            <view class="glass-list-content">
+                <view 
+                    class="ios-cell ios-cell-access" 
+                    wx:for="{{myRooms}}" 
+                    wx:key="roomId"
+                    bindtap="onEnterMyRoom" 
+                    data-room="{{item}}"
+                >
+                    <view class="ios-cell-body room-info-row">
+                        <!-- Top Row: Name -->
+                        <view class="room-top-row">
+                            <text class="ios-cell-title">{{item.roomName || item.menuTitle}}</text>
+                        </view>
+                        
+                        <!-- Bottom Row: Meta Info (Compact) -->
+                        <view class="room-bottom-row">
+                            <view class="compact-meta-item">
+                                <text class="meta-icon">#</text>
+                                <text class="meta-value">{{item.code}}</text>
+                            </view>
+                            <text class="meta-dot-separator">•</text>
+                            <view class="compact-meta-item">
+                                <text class="meta-icon">👥</text>
+                                <text class="meta-value">{{item.memberCount}}人</text>
+                            </view>
+                        </view>
+                    </view>
+                    <view class="ios-cell-ft">
+                        <!-- 更多操作按钮 (阻止冒泡) -->
+                        <view class="list-action-btn more" catchtap="handleRoomActionSheet" data-room="{{item}}">
+                            <text class="more-icon">•••</text>
+                        </view>
+                    </view>
+                </view>
+            </view>
+        </view>
+    </view>
+
+    <!-- 选择菜单区域 (创建房间前 - 底部弹窗) -->
+    <view class="bottom-sheet-mask {{showMenuPicker ? 'show' : ''}}" bindtap="cancelCreateRoom">
+        <view class="bottom-sheet" catchtap="stopPropagation">
+            <view class="sheet-header">
+                <text class="sheet-title">创建饭搭子房间</text>
+                <view class="sheet-close" bindtap="cancelCreateRoom">×</view>
+            </view>
+
+            <scroll-view scroll-y class="sheet-content">
+                <!-- 房间名称输入 -->
+                <view class="form-item">
+                    <text class="form-label">房间名称</text>
+                    <input 
+                        class="form-input"
+                        placeholder="给房间起个名字 (可选)"
+                        value="{{roomName}}"
+                        bindinput="onRoomNameInput"
+                        maxlength="20"
+                    />
+                </view>
+                
+                <view class="form-item">
+                    <text class="form-label">选择菜单</text>
+                    <!-- 空状态引导 -->
+                    <view class="empty-state-small" wx:if="{{myLists.length === 0}}">
+                        <text class="empty-text">无可用菜单，请先创建</text>
+                        <view class="empty-actions">
+                            <button class="mini-btn" bindtap="goToCreateList">新建</button>
+                            <button class="mini-btn primary" bindtap="goToImportList">导入</button>
+                        </view>
+                    </view>
+
+                    <!-- 列表展示 -->
+                    <view class="picker-list" wx:else>
+                        <view 
+                            class="picker-item {{selectedListId === item.id ? 'active' : ''}}"
+                            wx:for="{{myLists}}"
+                            wx:key="id"
+                            bindtap="onSelectList"
+                            data-id="{{item.id}}"
+                        >
+                            <view class="picker-info">
+                                <text class="picker-name">{{item.name}}</text>
+                                <text class="picker-desc">{{item.items.length}} 个选项</text>
+                            </view>
+
+                        </view>
+                    </view>
+                </view>
+            </scroll-view>
+
+            <view class="sheet-footer">
+                <button class="submit-btn" bindtap="confirmCreateRoom" disabled="{{!selectedListId}}" wx:if="{{myLists.length > 0}}">
+                    立即创建
+                </button>
+            </view>
+        </view>
+    </view>
+
+    <!-- 加入房间弹窗 (新) -->
+    <view class="modal-mask {{showJoinModal ? 'show' : ''}}" bindtap="onCloseJoinModal">
+        <view class="modal" catchtap="stopPropagation">
+            <view class="modal-header">
+                <text class="modal-title">加入房间</text>
+            </view>
+            <view class="modal-content">
+                <input 
+                    class="input-field"
+                    type="number"
+                    value="{{roomCodeInput}}"
+                    bindinput="onCodeInput"
+                    maxlength="4"
+                    placeholder="输入4位房间码"
+                    focus="{{showJoinModal}}"
+                />
+            </view>
+            <view class="modal-footer">
+                <button class="modal-btn cancel" bindtap="onCloseJoinModal">取消</button>
+                <button class="modal-btn confirm" bindtap="onConfirmJoin" disabled="{{roomCodeInput.length !== 4}}">加入</button>
+            </view>
+        </view>
+    </view>
+
+    <!-- 从设置页复用的 重命名弹窗 -->
+    <view class="modal-mask {{showRenameModal ? 'show' : ''}}" bindtap="cancelRenameRoom">
+        <view class="modal" catchtap="stopPropagation">
+            <view class="modal-header">
+                <text class="modal-title">修改房间名称</text>
+            </view>
+            <view class="modal-content">
+                <input 
+                    class="input-field"
+                    value="{{newRoomName}}"
+                    bindinput="onNewRoomNameInput"
+                    placeholder="输入新的房间名称"
+                    maxlength="20"
+                    focus="{{showRenameModal}}"
+                />
+            </view>
+            <view class="modal-footer">
+                <button class="modal-btn cancel" bindtap="cancelRenameRoom">取消</button>
+                <button class="modal-btn confirm" bindtap="confirmRenameRoom">保存</button>
+            </view>
+        </view>
+    </view>
+
+    <!-- 加载状态 -->
+    <view class="loading-mask" wx:if="{{isLoading}}">
+        <view class="loading-box">
+            <view class="loading-spinner"></view>
+            <view class="loading-text">{{loadingText}}</view>
+        </view>
+    </view>
+</view>

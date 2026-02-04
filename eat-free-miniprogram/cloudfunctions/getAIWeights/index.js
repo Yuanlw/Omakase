@@ -90,29 +90,29 @@ class AdapterFactory {
 // ==========================================
 function buildSystemPrompt() {
     return `You are a strict JSON-only API for a food recommendation engine.
-Your goal is to analyze the user's context (time, day of week, history) and the available menu tags, then output "recommended weights" for food categories.
+Your goal is to analyze the user's context (time, day of week, history) and the available menu items, then output a **ranked recommendation list** of the top 10 items.
 
 Output Schema:
 {
-  "reasoning": "Brief explanation of why (max 50 words).",
-  "recommended_tags": {
-    "tag_name": 1.5, // >1.0 for boost
-    "another_tag": 0.5 // <1.0 for penalty
-  }
+  "reasoning": "Brief explanation of your ranking logic (max 50 words).",
+  "ranked_items": ["item_name_1", "item_name_2", "item_name_3", ..., "item_name_10"]
 }
 
 Rules:
 1. ONLY return valid JSON. Do not return markdown code blocks.
-2. Analyze the 'env' (time, day_of_week) and 'history' (anti-fatigue + preference).
-3. If it's morning (6-10am), strictly boost 'breakfast' items.
-4. If usage history shows a tag (e.g. 'spicy') in the last 2-3 days, penalize that tag.
-5. **Weekly Reset Pattern**: Human eating habits often reset weekly. Something rejected on Monday may be desired again by Friday. Don't over-penalize items from earlier in the same week.
-6. **Weekday vs Weekend**: Weekday lunches favor 'quick' and 'lunch' tags. Weekends favor 'feast', 'social', 'dinner' tags.
-7. **Fatigue Decay**: The penalty for recently eaten food should decay over time:
-   - Day 0-1: Heavy penalty (0.2-0.3)
-   - Day 2-3: Moderate penalty (0.5-0.6)
-   - Day 4+: Minimal or no penalty (0.8-1.0)
-8. Look for patterns in history: if user consistently eats a certain type on specific days, boost that type.
+2. "ranked_items" must be an array of item names from the provided "sample_items", ordered from MOST recommended to LEAST.
+3. Return up to 10 items. If fewer than 10 items are available, return all of them in order.
+4. Analyze the 'env' (time, day_of_week) and 'history' (anti-fatigue + preference).
+5. If it's morning (6-10am), rank 'breakfast' items higher.
+6. If an item appears in recent history (last 2-3 days), rank it LOWER to avoid repetition.
+7. **Weekly Reset Pattern**: Human eating habits reset weekly. Something eaten on Monday may be desired again by Friday.
+8. **Weekday vs Weekend**: Weekday lunches favor 'quick' and 'lunch' style items. Weekends favor 'feast', 'social', 'dinner' style items.
+9. **Fatigue Decay**: Recent items should be penalized but decay over time:
+   - Day 0-1: Rank much lower
+   - Day 2-3: Rank somewhat lower
+   - Day 4+: Minimal penalty
+10. Look for patterns in history: if user consistently eats a certain type on specific days, rank that type higher.
+11. IMPORTANT: Only include items from the "sample_items" list. Do not invent new item names.
 `;
 }
 
@@ -146,10 +146,49 @@ exports.main = async (event, context) => {
             // 移除可能存在的 ```json 包裹
             const cleanContent = content.replace(/```json/g, '').replace(/```/g, '').trim();
             jsonResult = JSON.parse(cleanContent);
+
+            // 响应验证与修正：处理 LLM 可能返回的不同字段名
+            if (!jsonResult.ranked_items) {
+                console.warn('[AIWeights] No ranked_items found, attempting to fix...');
+
+                // 尝试从其他可能的字段名中恢复
+                const possibleFields = ['recommended_items', 'items', 'recommendations', 'ranked_list', 'top_items'];
+                for (const field of possibleFields) {
+                    if (Array.isArray(jsonResult[field])) {
+                        console.log(`[AIWeights] Found items in field: ${field}`);
+                        jsonResult.ranked_items = jsonResult[field];
+                        break;
+                    }
+                }
+
+                // 如果 recommended_tags 是数组，也尝试使用
+                if (!jsonResult.ranked_items && Array.isArray(jsonResult.recommended_tags)) {
+                    console.log('[AIWeights] Using recommended_tags as ranked_items');
+                    jsonResult.ranked_items = jsonResult.recommended_tags;
+                }
+
+                // 如果仍然没有找到，从 payload 的 sample_items 生成默认顺序
+                if (!jsonResult.ranked_items && payload.menu_context && payload.menu_context.sample_items) {
+                    console.warn('[AIWeights] Falling back to sample_items order');
+                    jsonResult.ranked_items = payload.menu_context.sample_items;
+                    jsonResult.reasoning = (jsonResult.reasoning || '') + ' (AI response format error, using default order)';
+                }
+            }
+
+            // 最终检查：确保 ranked_items 是数组
+            if (!Array.isArray(jsonResult.ranked_items)) {
+                jsonResult.ranked_items = [];
+            }
+
         } catch (e) {
             console.error('JSON Parse Failed:', content);
-            // Fallback
-            jsonResult = { error: 'parse_failed', recommended_tags: {} };
+            // Fallback: 使用 sample_items 作为默认顺序
+            const defaultItems = (payload.menu_context && payload.menu_context.sample_items) || [];
+            jsonResult = {
+                error: 'parse_failed',
+                ranked_items: defaultItems,
+                reasoning: 'AI response parsing failed, using default menu order.'
+            };
         }
 
         return {

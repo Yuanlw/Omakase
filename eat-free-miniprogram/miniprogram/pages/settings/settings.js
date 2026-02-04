@@ -8,6 +8,21 @@ Page({
      * 页面的初始数据
      */
     data: {
+        // 用户资料
+        userInfo: {
+            nickName: '',
+            avatarUrl: '',
+            openId: '',
+            source: 'manual'
+        },
+        showNicknameModal: false,
+        nicknameInput: '',
+
+        // 个人资料引导弹窗
+        showProfileGuide: false,
+        guideAvatarUrl: '',
+        guideNickname: '',
+
         settings: {
             vibrationEnabled: true,
             shakeEnabled: true,
@@ -57,7 +72,11 @@ Page({
      */
     loadSettings: function () {
         const settings = storage.getSettings()
-        this.setData({ settings: settings })
+        const userInfo = storage.getUserInfo()
+        this.setData({
+            settings: settings,
+            userInfo: userInfo
+        })
     },
 
     /**
@@ -196,6 +215,33 @@ Page({
         wx.showToast({
             title: '已设置',
             icon: 'success'
+        })
+    },
+
+    /**
+     * 打开历史记录页面
+     */
+    onOpenHistory: function () {
+        wx.navigateTo({
+            url: '/pages/history/history'
+        })
+    },
+
+    /**
+     * v2.0: 打开成就页面
+     */
+    onOpenAchievements: function () {
+        wx.navigateTo({
+            url: '/pages/achievements/achievements'
+        })
+    },
+
+    /**
+     * v2.0: 打开数据洞察页面
+     */
+    onOpenStats: function () {
+        wx.navigateTo({
+            url: '/pages/stats/stats'
         })
     },
 
@@ -347,6 +393,216 @@ Page({
                 })
             }
         })
+    },
+
+    // ========== 个人资料相关 ==========
+
+    /**
+     * 点击个人资料卡片
+     * 检查是否需要引导完善资料
+     */
+    onProfileCardTap: function () {
+        const { userInfo } = this.data
+        const hasAvatar = !!userInfo.avatarUrl
+        const hasNickname = !!userInfo.nickName
+
+        if (hasAvatar && hasNickname) {
+            // 已完整，直接打开昵称编辑弹窗
+            this.setData({
+                showNicknameModal: true,
+                nicknameInput: userInfo.nickName
+            })
+        } else {
+            // 未完整，打开引导弹窗
+            this.setData({
+                showProfileGuide: true,
+                guideAvatarUrl: userInfo.avatarUrl || '',
+                guideNickname: userInfo.nickName || ''
+            })
+        }
+    },
+
+    /**
+     * 引导弹窗 - 选择头像
+     * 选择后需要上传到云存储获取永久 URL
+     */
+    onGuideChooseAvatar: async function (e) {
+        const tempFilePath = e.detail.avatarUrl
+        if (!tempFilePath) return
+
+        // 先显示临时头像（即时反馈）
+        this.setData({ guideAvatarUrl: tempFilePath })
+
+        // 上传到云存储获取永久 URL
+        wx.showLoading({ title: '上传头像...' })
+        try {
+            const cloudPath = `avatars/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+            const uploadRes = await wx.cloud.uploadFile({
+                cloudPath: cloudPath,
+                filePath: tempFilePath
+            })
+
+            if (uploadRes.fileID) {
+                // 获取可访问的 HTTPS URL
+                const urlRes = await wx.cloud.getTempFileURL({
+                    fileList: [uploadRes.fileID]
+                })
+                const httpsUrl = urlRes.fileList[0]?.tempFileURL || uploadRes.fileID
+
+                console.log('[Settings] Avatar uploaded:', httpsUrl)
+                this.setData({ guideAvatarUrl: httpsUrl })
+            }
+            wx.hideLoading()
+        } catch (err) {
+            wx.hideLoading()
+            console.error('[Settings] Avatar upload failed:', err)
+            wx.showToast({ title: '头像上传失败', icon: 'none' })
+            // 保持临时头像显示，但提示用户
+        }
+    },
+
+    /**
+     * 引导弹窗 - 昵称输入
+     */
+    onGuideNicknameInput: function (e) {
+        this.setData({ guideNickname: e.detail.value })
+    },
+
+    /**
+     * 引导弹窗 - 昵称失焦
+     */
+    onGuideNicknameBlur: function (e) {
+        if (e.detail.value) {
+            this.setData({ guideNickname: e.detail.value })
+        }
+    },
+
+    /**
+     * 引导弹窗 - 保存
+     */
+    onSaveProfileGuide: function () {
+        const { guideAvatarUrl, guideNickname } = this.data
+        const nickname = guideNickname.trim()
+
+        if (!guideAvatarUrl && !nickname) {
+            wx.showToast({ title: '请设置头像或昵称', icon: 'none' })
+            return
+        }
+
+        // 更新用户信息
+        const userInfo = {
+            ...this.data.userInfo,
+            avatarUrl: guideAvatarUrl || this.data.userInfo.avatarUrl,
+            nickName: nickname || this.data.userInfo.nickName
+        }
+
+        this.setData({
+            userInfo: userInfo,
+            showProfileGuide: false
+        })
+
+        storage.saveUserInfo(userInfo)
+        wx.showToast({ title: '资料已保存', icon: 'success' })
+    },
+
+    /**
+     * 关闭引导弹窗
+     */
+    onCloseProfileGuide: function () {
+        this.setData({ showProfileGuide: false })
+    },
+
+    /**
+     * 选择头像回调 (已废弃，用于向后兼容)
+     * 同样需要上传到云存储
+     */
+    onChooseAvatar: async function (e) {
+        const tempFilePath = e.detail.avatarUrl
+        if (!tempFilePath) return
+
+        // 先用临时路径显示（即时反馈）
+        let userInfo = { ...this.data.userInfo, avatarUrl: tempFilePath }
+        this.setData({ userInfo: userInfo })
+
+        // 上传到云存储
+        wx.showLoading({ title: '上传头像...' })
+        try {
+            const cloudPath = `avatars/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+            const uploadRes = await wx.cloud.uploadFile({
+                cloudPath: cloudPath,
+                filePath: tempFilePath
+            })
+
+            if (uploadRes.fileID) {
+                const urlRes = await wx.cloud.getTempFileURL({
+                    fileList: [uploadRes.fileID]
+                })
+                const httpsUrl = urlRes.fileList[0]?.tempFileURL || uploadRes.fileID
+
+                userInfo = { ...this.data.userInfo, avatarUrl: httpsUrl }
+                this.setData({ userInfo: userInfo })
+                storage.saveUserInfo(userInfo)
+                wx.hideLoading()
+                wx.showToast({ title: '头像已更新', icon: 'success' })
+            }
+        } catch (err) {
+            wx.hideLoading()
+            console.error('[Settings] Avatar upload failed:', err)
+            wx.showToast({ title: '头像上传失败', icon: 'none' })
+        }
+    },
+
+    /**
+     * 打开昵称编辑弹窗 (已废弃，用于向后兼容)
+     */
+    onEditNickname: function () {
+        this.setData({
+            showNicknameModal: true,
+            nicknameInput: this.data.userInfo.nickName || ''
+        })
+    },
+
+    /**
+     * 昵称输入
+     */
+    onNicknameInput: function (e) {
+        this.setData({ nicknameInput: e.detail.value })
+    },
+
+    /**
+     * 昵称输入框失焦
+     */
+    onNicknameBlur: function (e) {
+        if (e.detail.value) {
+            this.setData({ nicknameInput: e.detail.value })
+        }
+    },
+
+    /**
+     * 确认保存昵称
+     */
+    onConfirmNickname: function () {
+        const nickname = this.data.nicknameInput.trim()
+        if (!nickname) {
+            wx.showToast({ title: '请输入昵称', icon: 'none' })
+            return
+        }
+
+        const userInfo = { ...this.data.userInfo, nickName: nickname }
+        this.setData({
+            userInfo: userInfo,
+            showNicknameModal: false
+        })
+
+        storage.saveUserInfo(userInfo)
+        wx.showToast({ title: '昵称已保存', icon: 'success' })
+    },
+
+    /**
+     * 关闭昵称编辑弹窗
+     */
+    onCloseNicknameModal: function () {
+        this.setData({ showNicknameModal: false })
     },
 
     /**

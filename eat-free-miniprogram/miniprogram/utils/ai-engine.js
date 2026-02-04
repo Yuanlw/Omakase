@@ -3,14 +3,17 @@ const historyManager = require('./history-manager');
 const storage = require('./storage');
 
 /**
- * AI 智能决策引擎 (AI Engine)
- * 负责与云端 LLM 通信，获取智能权重
- * 采用"静默预加载"策略
+ * AI 智能决策引擎 (AI Engine) - v2.0 Top-N 排序模式
+ * 负责与云端 LLM 通信，获取智能推荐排序
+ * 采用"预加载 + 队列消费"策略
  */
 class AIEngine {
     constructor() {
-        this.cachedWeights = null; // 缓存 AI 计算出的权重 Map { name: weight }
+        // v2.0: 从权重 Map 改为有序队列
+        this.rankedQueue = [];      // AI 返回的有序推荐列表 (item names)
+        this.consumedIndex = 0;     // 当前消费到第几个
         this.isFetching = false;
+        this.lastReasoning = '';    // AI 的推荐理由
     }
 
     /**
@@ -25,7 +28,7 @@ class AIEngine {
         if (!settings.useAI) return; // double check
 
         this.isFetching = true;
-        console.log('[AIEngine] Starting Prefetch...');
+        console.log('[AIEngine] Starting Prefetch (Top-N Mode)...');
 
         try {
             // 1. 构建真实的数据包 (Payload)
@@ -45,24 +48,17 @@ class AIEngine {
 
             if (res.result && res.result.success && res.result.data) {
                 const aiData = res.result.data;
-                const recommendedTags = aiData.recommended_tags || {};
 
-                // 3. 将 Tag 权重映射到 Item 权重
-                const newWeights = {};
-                items.forEach(item => {
-                    let weight = 1.0;
-                    if (item.tags && Array.isArray(item.tags)) {
-                        item.tags.forEach(tag => {
-                            if (recommendedTags[tag]) {
-                                weight *= recommendedTags[tag];
-                            }
-                        });
-                    }
-                    newWeights[item.name] = weight;
-                });
-
-                this.cachedWeights = newWeights;
-                console.log(`[AIEngine] Weights updated! AI Reason: ${aiData.reasoning || 'N/A'}`);
+                // v2.0: 解析 ranked_items 数组
+                if (aiData.ranked_items && Array.isArray(aiData.ranked_items)) {
+                    this.rankedQueue = aiData.ranked_items;
+                    this.consumedIndex = 0;
+                    this.lastReasoning = aiData.reasoning || '';
+                    console.log(`[AIEngine] Queue loaded! ${this.rankedQueue.length} items. Reason: ${this.lastReasoning}`);
+                } else {
+                    console.warn('[AIEngine] No ranked_items in response, falling back to empty queue');
+                    this.rankedQueue = [];
+                }
             } else {
                 console.warn('[AIEngine] Cloud returned error or invalid data:', res.result);
             }
@@ -102,7 +98,8 @@ class AIEngine {
         const itemNames = [];
 
         // 只取前 20 个 Item 避免包体过大
-        const sliceItems = items.slice(0, 20);
+        const enabledItems = items.filter(i => i.enabled);
+        const sliceItems = enabledItems.slice(0, 20);
 
         sliceItems.forEach(item => {
             itemNames.push(item.name);
@@ -118,34 +115,121 @@ class AIEngine {
             },
             menu_context: {
                 available_tags: Array.from(allTags),
-                sample_items: itemNames
+                sample_items: itemNames  // AI 将基于这个列表进行排序
             }
         };
     }
 
     /**
-     * 获取权重 (同步)
+     * [v2.0 新增] 从队列中消费下一个推荐
+     * @param {Array} items - 当前候选项列表
+     * @param {Array} excludeIds - 需要排除的选项ID列表
+     * @returns {Object|null} 下一个推荐的 Item 对象，如果队列耗尽返回 null
+     */
+    consumeNext(items, excludeIds = []) {
+        if (!this.rankedQueue || this.rankedQueue.length === 0) {
+            console.warn('[AIEngine] Queue is empty, cannot consume');
+            return null;
+        }
+
+        // 构建 excludeIds 对应的 name 集合，用于快速查找
+        const excludeNames = new Set();
+        items.forEach(item => {
+            if (excludeIds.includes(item.id)) {
+                excludeNames.add(item.name);
+            }
+        });
+
+        // 遍历队列，找到第一个有效的推荐
+        while (this.consumedIndex < this.rankedQueue.length) {
+            const recommendedName = this.rankedQueue[this.consumedIndex];
+            this.consumedIndex++;
+
+            // 检查是否在排除列表中
+            if (excludeNames.has(recommendedName)) {
+                console.log(`[AIEngine] Skipping excluded: ${recommendedName}`);
+                continue;
+            }
+
+            // 在 items 中查找对应的 Item 对象
+            const foundItem = items.find(item =>
+                item.name === recommendedName && item.enabled
+            );
+
+            if (foundItem) {
+                console.log(`[AIEngine] Consuming #${this.consumedIndex}: ${foundItem.name}`);
+                return foundItem;
+            } else {
+                console.log(`[AIEngine] Item not found or disabled: ${recommendedName}`);
+            }
+        }
+
+        // 队列耗尽
+        console.log('[AIEngine] Queue exhausted!');
+        this._triggerRefetch(items);
+        return null;
+    }
+
+    /**
+     * [v2.0 新增] 异步触发重新加载队列
+     * @param {Array} items 
+     */
+    _triggerRefetch(items) {
+        if (this.isFetching) return;
+
+        console.log('[AIEngine] Triggering background refetch...');
+        // 异步执行，不阻塞当前流程
+        setTimeout(() => {
+            this.prefetchWeights(items);
+        }, 100);
+    }
+
+    /**
+     * [v2.0 新增] 检查队列是否可用
+     * @returns {boolean}
+     */
+    isQueueAvailable() {
+        return this.rankedQueue &&
+            this.rankedQueue.length > 0 &&
+            this.consumedIndex < this.rankedQueue.length;
+    }
+
+    /**
+     * [v2.0 新增] 获取队列剩余数量
+     * @returns {number}
+     */
+    getRemainingCount() {
+        if (!this.rankedQueue) return 0;
+        return Math.max(0, this.rankedQueue.length - this.consumedIndex);
+    }
+
+    /**
+     * [保留兼容] 获取权重 (同步)
      * 如果 AI 数据还没准备好，或者开关没开，返回 null，由 Controller 降级到 BaseEngine
+     * @deprecated 建议使用 consumeNext() 方法
      */
     calculateWeights(items) {
-        // 1. 如果没有缓存数据，直接降级
-        if (!this.cachedWeights) {
+        // v2.0: 这个方法仍然保留兼容性
+        // 如果队列可用，将队列转换为权重（排名越靠前权重越高）
+        if (!this.rankedQueue || this.rankedQueue.length === 0) {
             console.warn('[AIEngine] Not ready, falling back to BaseEngine');
             return null;
         }
 
-        console.log('[AIEngine] Using AI Weights!');
+        console.log('[AIEngine] Converting queue to weights (legacy mode)');
 
-        // 2. 应用缓存的权重
+        // 根据排名分配权重
+        const nameToRank = new Map();
+        this.rankedQueue.forEach((name, index) => {
+            // 排名越靠前，权重越高 (例如 1.0, 0.9, 0.8, ...)
+            const weight = Math.max(0.1, 1.0 - (index * 0.1));
+            nameToRank.set(name, weight);
+        });
+
         return items.map(item => {
-            const aiWeight = this.cachedWeights[item.name];
+            const aiWeight = nameToRank.get(item.name);
             const newItem = { ...item };
-
-            if (aiWeight !== undefined) {
-                newItem.weight = aiWeight;
-            } else {
-                newItem.weight = 1.0; // 默认
-            }
+            newItem.weight = aiWeight !== undefined ? aiWeight : 0.5; // 不在列表中的默认低权重
             return newItem;
         });
     }
@@ -154,7 +238,9 @@ class AIEngine {
      * 清除缓存 (例如切换了列表)
      */
     clearCache() {
-        this.cachedWeights = null;
+        this.rankedQueue = [];
+        this.consumedIndex = 0;
+        this.lastReasoning = '';
     }
 }
 

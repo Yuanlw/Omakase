@@ -10,7 +10,8 @@ const KEYS = {
     LISTS: `${STORAGE_PREFIX}lists`,
     SETTINGS: `${STORAGE_PREFIX}settings`,
     CURRENT_LIST_ID: `${STORAGE_PREFIX}currentListId`,
-    EXCLUDE_ITEMS: `${STORAGE_PREFIX}excludeItems`
+    EXCLUDE_ITEMS: `${STORAGE_PREFIX}excludeItems`,
+    USER_INFO: `${STORAGE_PREFIX}userInfo`
 }
 
 /**
@@ -177,6 +178,34 @@ function updateSetting(key, value) {
 }
 
 /**
+ * 获取用户信息
+ * @returns {Object} 用户信息对象
+ */
+function getUserInfo() {
+    const defaultUserInfo = {
+        nickName: '',
+        avatarUrl: '',
+        openId: '',
+        source: 'manual', // 'manual' | 'wechat' (为未来微信自动获取预留)
+        updatedAt: null
+    }
+    return getStorage(KEYS.USER_INFO, defaultUserInfo)
+}
+
+/**
+ * 保存用户信息
+ * @param {Object} userInfo - 用户信息对象
+ * @returns {boolean} 是否成功
+ */
+function saveUserInfo(userInfo) {
+    const info = {
+        ...userInfo,
+        updatedAt: Date.now()
+    }
+    return setStorage(KEYS.USER_INFO, info)
+}
+
+/**
  * 获取存储信息
  * @returns {Object} 存储信息
  */
@@ -210,5 +239,7 @@ module.exports = {
     saveSettings,
     getSettings,
     updateSetting,
+    getUserInfo,
+    saveUserInfo,
     getStorageInfo
 }

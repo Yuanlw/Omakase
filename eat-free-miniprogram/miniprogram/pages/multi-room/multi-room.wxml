@@ -1,0 +1,278 @@
+<!--pages/multi-room/multi-room.wxml-->
+<wxs src="./vote-helper.wxs" module="voteHelper" />
+
+<view class="container">
+    <!-- 房间信息头部 (卡片式) -->
+    <view class="room-info-card">
+        <view class="room-header-top">
+            <view class="room-status-tag {{status}}">
+                <text class="status-dot"></text>
+                <text class="status-text">{{statusText}}</text>
+            </view>
+            <view class="room-code-group" bindtap="copyRoomCode">
+                <text class="room-code-label">房间码</text>
+                <text class="room-code">{{roomCode}}</text>
+                <view class="copy-icon">❐</view>
+            </view>
+        </view>
+        
+        <!-- 成员列表 - 横向滚动 -->
+        <scroll-view class="members-scroll" scroll-x enable-flex>
+            <view class="members-list">
+                <view class="member-item" wx:for="{{members}}" wx:key="openid">
+                    <view class="avatar-wrapper">
+                        <image 
+                            class="member-avatar" 
+                            src="{{item.avatarUrl || '/images/default-avatar.png'}}"
+                            mode="aspectFill"
+                        />
+                        <view class="host-indicator" wx:if="{{item.isHost}}">👑</view>
+                        <!-- 投票状态指示 -->
+                        <view class="vote-status-dot" wx:if="{{status === 'VOTING' && voteHelper.hasKey(hasVoted, item.openid)}}">✓</view>
+                    </view>
+                    <view class="member-name">{{item.nickname}}</view>
+                </view>
+                <!-- 邀请按钮 -->
+                <button class="member-item invite-btn" open-type="share">
+                    <view class="invite-avatar">
+                        <text class="invite-icon">+</text>
+                    </view>
+                    <view class="member-name">邀请</view>
+                </button>
+            </view>
+        </scroll-view>
+    </view>
+
+    <!-- 菜单预览 (可点击展开) -->
+    <view class="menu-capsule {{menuExpanded ? 'expanded' : ''}}" wx:if="{{menu && menu.items}}" bindtap="toggleMenuExpand">
+        <view class="menu-capsule-header">
+            <text class="menu-icon">🍽️</text>
+            <text class="menu-title">今日菜单：{{menu.title}}</text>
+            <view class="menu-count">{{menu.items.length}}项</view>
+            <text class="expand-arrow">{{menuExpanded ? '▲' : '▼'}}</text>
+        </view>
+        <!-- 展开的菜单列表 -->
+        <view class="menu-expand-list" wx:if="{{menuExpanded}}">
+            <view class="menu-expand-item" wx:for="{{menu.items}}" wx:key="id">
+                <text class="expand-item-name">{{item.name}}</text>
+            </view>
+        </view>
+    </view>
+
+    <!-- 核心游戏区 -->
+    <view class="game-area">
+        <!-- 等待/准备状态 -->
+        <view class="state-waiting" wx:if="{{status === 'WAITING' || status === 'MENU_SYNCED'}}">
+            <view class="waiting-visual">
+                <view class="plate-emoji">🍽️</view>
+                <view class="waiting-ripple"></view>
+            </view>
+            <view class="waiting-title" wx:if="{{isHost}}">准备开始</view>
+            <view class="waiting-title" wx:else>等待房主开始</view>
+            <view class="waiting-subtitle">
+                {{isHost ? '选择投票或直接摇奖' : '喝杯茶，稍安勿躁'}}
+            </view>
+        </view>
+
+        <!-- 投票状态 -->
+        <view class="state-voting" wx:if="{{status === 'VOTING'}}">
+            <view class="voting-header">
+                <!-- 倒计时圆环 -->
+                <view class="countdown-wrapper" wx:if="{{voteRemainingSeconds > 0}}">
+                    <countdown-ring 
+                        total="{{voteConfig.timeLimit || 60}}" 
+                        remaining="{{voteRemainingSeconds}}" 
+                        size="100"
+                    />
+                </view>
+                <view class="voting-title">投票选择</view>
+                <view class="voting-subtitle">选择你想吃的（最多{{voteConfig.maxVotes}}项）</view>
+                <!-- 成员投票进度 -->
+                <view class="vote-member-status">
+                    <view class="vote-status-item" wx:for="{{members}}" wx:key="openid">
+                        <text class="member-status-icon {{voteHelper.hasKey(hasVoted, item.openid) ? 'voted' : 'waiting'}}">
+                            {{voteHelper.hasKey(hasVoted, item.openid) ? '✓' : '⏳'}}
+                        </text>
+                        <text class="member-status-name">{{item.nickname}}</text>
+                    </view>
+                </view>
+                <view class="vote-progress">已投 {{myVotes.length}} / {{voteConfig.maxVotes}}</view>
+            </view>
+            
+            <scroll-view class="vote-list" scroll-y>
+                <view 
+                    class="vote-item {{voteHelper.includes(myVotes, item.id) ? 'voted' : ''}}" 
+                    wx:for="{{menu.items}}" 
+                    wx:key="id"
+                    bindtap="handleVoteItem"
+                    data-id="{{item.id}}"
+                >
+                    <view class="vote-item-info">
+                        <text class="vote-item-name">{{item.name}}</text>
+                    </view>
+                    <view class="vote-check {{voteHelper.includes(myVotes, item.id) ? 'checked' : ''}}">
+                        {{voteHelper.includes(myVotes, item.id) ? '✓' : ''}}
+                    </view>
+                </view>
+            </scroll-view>
+        </view>
+
+        <!-- 投票结果状态 -->
+        <view class="state-vote-result" wx:if="{{status === 'VOTE_RESULT'}}">
+            <view class="vote-result-header">
+                <view class="vote-result-title">投票结果</view>
+            </view>
+            
+            <scroll-view class="vote-result-list" scroll-y>
+                <view 
+                    class="vote-result-item {{index === 0 ? 'top-one' : ''}}" 
+                    wx:for="{{voteResult}}" 
+                    wx:key="id"
+                >
+                    <view class="result-rank">{{index + 1}}</view>
+                    <view class="result-item-info">
+                        <text class="result-item-name">{{item.name}}</text>
+                    </view>
+                    <view class="result-vote-count">
+                        <text class="vote-count-num">{{item.count}}</text>
+                        <text class="vote-count-label">票</text>
+                    </view>
+                </view>
+            </scroll-view>
+        </view>
+
+        <!-- 准备摇奖状态 (READY_TO_ROLL) -->
+        <view class="state-ready-to-roll" wx:if="{{status === 'READY_TO_ROLL'}}">
+            <!-- 倒计时圆环 -->
+            <view class="ready-countdown-wrapper">
+                <countdown-ring 
+                    total="{{rollConfig.timeLimit || 10}}" 
+                    remaining="{{rollRemainingSeconds}}" 
+                    size="140"
+                />
+            </view>
+            
+            <view class="ready-title">准备一起摇奖</view>
+            <view class="ready-subtitle">等待大家准备...</view>
+            
+            <!-- 成员准备状态 -->
+            <view class="ready-member-status">
+                <view class="ready-status-item" wx:for="{{members}}" wx:key="openid">
+                    <text class="ready-status-icon {{voteHelper.hasKey(rollReady, item.openid) && rollReady[item.openid] ? 'ready' : 'waiting'}}">
+                        {{voteHelper.hasKey(rollReady, item.openid) && rollReady[item.openid] ? '✓' : '⏳'}}
+                    </text>
+                    <text class="ready-status-name">{{item.nickname}}</text>
+                </view>
+            </view>
+        </view>
+
+        <!-- 转动动画 -->
+        <view class="state-rolling" wx:if="{{status === 'ROLLING'}}">
+            <view class="slot-container">
+                <view class="slot-text">{{rollingText}}</view>
+            </view>
+            <view class="rolling-hint">正在决定吃饭的命运...</view>
+        </view>
+
+        <!-- 结果展示 -->
+        <view class="state-result" wx:if="{{(status === 'RESULT' || status === 'CONFIRMED') && currentResult}}">
+            <view class="result-card">
+                <view class="result-confetti">🎉</view>
+                <view class="result-label">决定就是</view>
+                <view class="result-value">{{currentResult.name}}</view>
+            </view>
+        </view>
+    </view>
+
+    <!-- 底部操作区 -->
+    <view class="bottom-action-bar">
+        <!-- 房主：菜单同步后的选择 -->
+        <view class="mode-select-btns" wx:if="{{isHost && (status === 'WAITING' || status === 'MENU_SYNCED')}}">
+            <button 
+                class="mode-btn vote-mode-btn" 
+                bindtap="handleStartVote"
+                disabled="{{!menu || !menu.items || menu.items.length === 0}}"
+            >
+                开始投票
+            </button>
+            <button 
+                class="mode-btn roll-mode-btn" 
+                bindtap="handleInitiateRoll"
+                disabled="{{!menu || !menu.items || menu.items.length === 0}}"
+            >
+                直接摇奖
+            </button>
+        </view>
+
+        <!-- 投票阶段操作 -->
+        <view class="voting-actions" wx:if="{{status === 'VOTING'}}">
+            <button class="action-btn primary" bindtap="handleSubmitVote" disabled="{{myVotes.length === 0 || voteHelper.hasKey(hasVoted, currentOpenId)}}">
+                {{voteHelper.hasKey(hasVoted, currentOpenId) ? '已投票 ✓' : '确认投票 ✓'}}
+            </button>
+            <button class="action-btn secondary" wx:if="{{isHost}}" bindtap="handleEndVote">
+                结束投票
+            </button>
+        </view>
+
+        <!-- 准备摇奖阶段操作 -->
+        <view class="ready-to-roll-actions" wx:if="{{status === 'READY_TO_ROLL'}}">
+            <button 
+                class="action-btn ready-btn {{isReady ? 'disabled' : 'primary'}}" 
+                bindtap="handleConfirmReady"
+                disabled="{{isReady}}"
+            >
+                {{isReady ? '✓ 已准备' : '准备摇奖'}}
+            </button>
+        </view>
+
+        <!-- 投票结果操作 -->
+        <view class="vote-result-actions" wx:if="{{status === 'VOTE_RESULT'}}">
+            <block wx:if="{{isHost}}">
+                <!-- 有平局：显示随机定胜负按钮 -->
+                <button class="action-btn primary" wx:if="{{hasTie}}" bindtap="handleRollFromVote">
+                    随机定胜负
+                </button>
+                <!-- 无平局：显示确认第一名按钮 -->
+                <button class="action-btn primary" wx:else bindtap="handleConfirmTopOne">
+                    确认「{{voteResult[0].name}}」 ✓
+                </button>
+            </block>
+            <block wx:else>
+                <view class="waiting-host-tip">等待房主决定...</view>
+            </block>
+        </view>
+
+        <!-- 结果页操作 - 仅在当前轮刚出结果且非投票结果时显示 -->
+        <view class="result-actions" wx:if="{{status === 'RESULT' && isCurrentRound && !isVoteResult}}">
+            <button class="action-btn secondary" wx:if="{{isHost}}" bindtap="handleReroll">
+                换一个
+            </button>
+            <button class="action-btn primary" bindtap="handleConfirm">
+                就这个！
+            </button>
+        </view>
+
+        <!-- 投票结果确认提示 - 仅在投票结果时显示 -->
+        <view class="vote-confirmed-tip" wx:if="{{status === 'RESULT' && isCurrentRound && isVoteResult}}">
+            <view class="confirmed-tip">✓ 投票结果：{{currentResult.name}}</view>
+            <button class="action-btn primary" wx:if="{{isHost}}" bindtap="handleNextRound">
+                重新下一轮
+            </button>
+            <view class="waiting-host-tip" wx:else>等待房主开启下一轮...</view>
+        </view>
+
+        <!-- 已确认或重新进入时显示 - 房间复用 -->
+        <view class="confirmed-actions" wx:if="{{(status === 'RESULT' && !isCurrentRound) || status === 'CONFIRMED'}}">
+            <view class="confirmed-tip">✓ 上轮结果：{{currentResult.name}}</view>
+            <button class="action-btn primary" wx:if="{{isHost}}" bindtap="handleNextRound">
+                重新下一轮
+            </button>
+            <view class="waiting-host-tip" wx:else>等待房主开启下一轮...</view>
+        </view>
+
+        <!-- 退出按钮 - 在非结果/非确认状态下显示 -->
+        <view class="secondary-actions" wx:if="{{status !== 'RESULT' && status !== 'CONFIRMED'}}">
+            <view class="text-link" bindtap="handleLeave">退出房间</view>
+        </view>
+    </view>
+</view>

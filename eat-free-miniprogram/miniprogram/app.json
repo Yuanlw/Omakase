@@ -4,7 +4,12 @@
     "pages/list/list",
     "pages/edit/edit",
     "pages/import/import",
-    "pages/settings/settings"
+    "pages/settings/settings",
+    "pages/history/history",
+    "pages/achievements/achievements",
+    "pages/stats/stats",
+    "pages/multi-lobby/multi-lobby",
+    "pages/multi-room/multi-room"
   ],
   "window": {
     "backgroundTextStyle": "dark",

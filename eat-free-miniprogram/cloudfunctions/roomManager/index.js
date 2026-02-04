@@ -1,0 +1,1076 @@
+// cloudfunctions/roomManager/index.js
+// 饭搭子模式 - 房间管理云函数
+const cloud = require('wx-server-sdk');
+
+cloud.init({
+    env: cloud.DYNAMIC_CURRENT_ENV
+});
+
+const db = cloud.database();
+const _ = db.command;
+const roomsCollection = db.collection('rooms');
+
+// ==========================================
+// 工具函数
+// ==========================================
+
+/**
+ * 生成 4 位房间码
+ */
+function generateRoomCode() {
+    return Math.floor(1000 + Math.random() * 9000).toString();
+}
+
+/**
+ * 验证房间码是否已存在
+ */
+async function isCodeExists(code) {
+    const res = await roomsCollection.where({
+        code: code,
+        status: _.neq('CLOSED')
+    }).count();
+    return res.total > 0;
+}
+
+/**
+ * 生成唯一房间码
+ */
+async function generateUniqueCode() {
+    let code = generateRoomCode();
+    let attempts = 0;
+    while (await isCodeExists(code) && attempts < 10) {
+        code = generateRoomCode();
+        attempts++;
+    }
+    return code;
+}
+
+// ==========================================
+// Action Handlers
+// ==========================================
+
+/**
+ * 创建房间
+ */
+async function handleCreate(openid, data) {
+    const { userInfo, roomName } = data;
+
+    const code = await generateUniqueCode();
+    const now = db.serverDate();
+
+    const roomData = {
+        code: code,
+        roomName: roomName || '饭搭子房间', // 自定义房间名称
+        status: 'WAITING', // WAITING -> MENU_SYNCED -> ROLLING -> RESULT -> CLOSED
+        host_openid: openid,
+        members: [
+            {
+                openid: openid,
+                nickname: userInfo?.nickName || '房主',
+                avatarUrl: userInfo?.avatarUrl || '',
+                isHost: true,
+                joinedAt: now
+            }
+        ],
+        menu: {}, // 房主同步菜单后填充，初始化为空对象避免更新错误
+        round: {}, // 当前轮次信息，初始化为空对象避免更新错误
+        created_at: now,
+        updated_at: now
+    };
+
+    const res = await roomsCollection.add({ data: roomData });
+
+    return {
+        success: true,
+        roomId: res._id,
+        code: code
+    };
+}
+
+/**
+ * 加入房间
+ */
+async function handleJoin(openid, data) {
+    const { code, userInfo } = data;
+
+    // 1. 查找房间
+    const roomRes = await roomsCollection.where({
+        code: code,
+        status: _.in(['WAITING', 'MENU_SYNCED'])
+    }).get();
+
+    if (roomRes.data.length === 0) {
+        return { success: false, error: 'ROOM_NOT_FOUND', message: '房间不存在或已结束' };
+    }
+
+    const room = roomRes.data[0];
+
+    // 2. 检查是否已在房间中
+    const alreadyIn = room.members.some(m => m.openid === openid);
+    if (alreadyIn) {
+        return {
+            success: true,
+            roomId: room._id,
+            menu: room.menu,
+            message: '你已在房间中'
+        };
+    }
+
+    // 3. 检查人数上限 (例如最多 10 人)
+    if (room.members.length >= 10) {
+        return { success: false, error: 'ROOM_FULL', message: '房间已满 (最多10人)' };
+    }
+
+    // 4. 加入房间
+    const newMember = {
+        openid: openid,
+        nickname: userInfo?.nickName || '饭搭子',
+        avatarUrl: userInfo?.avatarUrl || '',
+        isHost: false,
+        joinedAt: db.serverDate()
+    };
+
+    // 构建更新数据
+    const updateData = {
+        members: _.push(newMember),
+        updated_at: db.serverDate()
+    };
+
+    // 如果当前是 READY_TO_ROLL 状态，需要特殊处理
+    if (room.status === 'READY_TO_ROLL') {
+        // 1. 将新成员加入 rollReady 列表（初始为未准备）
+        updateData[`rollReady.${openid}`] = false;
+        // 2. 重置倒计时（给新人准备时间）
+        updateData['rollConfig.startTime'] = Date.now();
+    }
+
+    await roomsCollection.doc(room._id).update({ data: updateData });
+
+    return {
+        success: true,
+        roomId: room._id,
+        menu: room.menu
+    };
+}
+
+/**
+ * 同步菜单 (仅房主)
+ */
+async function handleSyncMenu(openid, data) {
+    const { roomId, menuData } = data;
+
+    // 1. 验证房主身份
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    if (room.host_openid !== openid) {
+        return { success: false, error: 'NOT_HOST', message: '只有房主可以同步菜单' };
+    }
+
+    // 2. 更新菜单
+    await roomsCollection.doc(roomId).update({
+        data: {
+            menu: {
+                title: menuData.name || '今日菜单',
+                name: menuData.name || '今日菜单',  // 保留原始 name 作为备份
+                items: menuData.items || []
+            },
+            status: 'MENU_SYNCED',
+            updated_at: db.serverDate()
+        }
+    });
+
+    return { success: true };
+}
+
+/**
+ * 开始摇奖 (仅房主)
+ */
+async function handleStartRoll(openid, data) {
+    const { roomId, excludeIds = [] } = data;
+
+    // 1. 验证房主身份
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    if (room.host_openid !== openid) {
+        return { success: false, error: 'NOT_HOST', message: '只有房主可以开始' };
+    }
+
+    if (!room.menu || !room.menu.items || room.menu.items.length === 0) {
+        return { success: false, error: 'NO_MENU', message: '请先同步菜单' };
+    }
+
+    // 2. 过滤可选项
+    const availableItems = room.menu.items.filter(item =>
+        item.enabled !== false && !excludeIds.includes(item.id)
+    );
+
+    if (availableItems.length === 0) {
+        return { success: false, error: 'NO_ITEMS', message: '没有可选项了' };
+    }
+
+    // 3. 随机选择结果
+    const randomIndex = Math.floor(Math.random() * availableItems.length);
+    const targetItem = availableItems[randomIndex];
+
+    // 4. 更新房间状态
+    // 注意：round 可能是 null（旧数据），需要先删除再设置
+    const newRound = {
+        target_id: targetItem.id,
+        target_name: targetItem.name,
+        start_ts: Date.now(),
+        votes: {}
+    };
+
+    // 先删除 round 字段（如果是 null 的话）
+    try {
+        await roomsCollection.doc(roomId).update({
+            data: {
+                round: _.remove()
+            }
+        });
+    } catch (e) {
+        console.log('[handleStartRoll] Remove round failed, continuing:', e.message);
+    }
+
+    // 再设置新值
+    await roomsCollection.doc(roomId).update({
+        data: {
+            status: 'ROLLING',
+            round: newRound,
+            updated_at: db.serverDate()
+        }
+    });
+
+    return {
+        success: true,
+        targetId: targetItem.id,
+        targetName: targetItem.name
+    };
+}
+
+/**
+ * 结束动画，进入结果阶段
+ */
+async function handleShowResult(openid, data) {
+    const { roomId } = data;
+
+    await roomsCollection.doc(roomId).update({
+        data: {
+            status: 'RESULT',
+            updated_at: db.serverDate()
+        }
+    });
+
+    return { success: true };
+}
+
+/**
+ * 确认结果（用户点击"就这个"后调用）
+ */
+async function handleConfirmResult(openid, data) {
+    const { roomId } = data;
+
+    try {
+        const roomRes = await roomsCollection.doc(roomId).get();
+        const room = roomRes.data;
+
+        // 验证房主身份
+        if (room.host_openid !== openid) {
+            return { success: false, error: 'NOT_HOST', message: '只有房主可以确认结果' };
+        }
+
+        await roomsCollection.doc(roomId).update({
+            data: {
+                status: 'CONFIRMED',
+                confirmedAt: db.serverDate(),
+                updated_at: db.serverDate()
+            }
+        });
+
+        return { success: true, message: '已确认结果' };
+    } catch (e) {
+        console.error('[roomManager] confirmResult error:', e);
+        return { success: false, error: 'CONFIRM_ERROR', message: e.message };
+    }
+}
+
+/**
+ * 离开房间
+ * 注意：房主离开后房间会保留，可以通过房间码重新进入
+ */
+async function handleLeave(openid, data) {
+    const { roomId } = data;
+
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 将用户从成员列表移除
+    const updatedMembers = room.members.filter(m => m.openid !== openid);
+
+    // 更新房间：移除成员，如果房主离开则重置状态为 IDLE
+    const updateData = {
+        members: updatedMembers,
+        updated_at: db.serverDate()
+    };
+
+    // 如果房主离开，房间进入"暂停"状态，但不解散
+    if (room.host_openid === openid) {
+        updateData.status = 'IDLE'; // 房间空置状态，可以重新进入
+    }
+
+    await roomsCollection.doc(roomId).update({ data: updateData });
+
+    return {
+        success: true,
+        dismissed: false,
+        message: room.host_openid === openid ? '你已退出房间，房间已保留' : '你已离开房间'
+    };
+}
+
+/**
+ * 获取用户创建的房间列表
+ */
+async function handleGetMyRooms(openid, data) {
+    try {
+        const res = await roomsCollection.where({
+            host_openid: openid,
+            status: _.neq('CLOSED')
+        }).orderBy('created_at', 'desc').limit(10).get();
+
+        return {
+            success: true,
+            rooms: res.data.map(room => ({
+                roomId: room._id,
+                code: room.code,
+                status: room.status,
+                roomName: room.roomName || '饭搭子房间', // 房间自定义名称
+                menuTitle: room.menu?.title || room.menu?.name || '未命名',
+                memberCount: room.members?.length || 0,
+                createdAt: room.created_at
+            }))
+        };
+    } catch (e) {
+        console.error('[roomManager] getMyRooms error:', e);
+        return { success: false, error: 'QUERY_ERROR', message: e.message };
+    }
+}
+
+/**
+ * 获取房间信息
+ */
+async function handleGetRoom(openid, data) {
+    const { roomId } = data;
+
+    try {
+        const roomRes = await roomsCollection.doc(roomId).get();
+        return {
+            success: true,
+            room: roomRes.data
+        };
+    } catch (e) {
+        return { success: false, error: 'NOT_FOUND', message: '房间不存在' };
+    }
+}
+
+/**
+ * 删除房间 (仅房主)
+ */
+async function handleDeleteRoom(openid, data) {
+    const { roomId } = data;
+
+    try {
+        const roomRes = await roomsCollection.doc(roomId).get();
+        const room = roomRes.data;
+
+        // 验证房主身份
+        if (room.host_openid !== openid) {
+            return { success: false, error: 'NOT_HOST', message: '只有房主可以删除房间' };
+        }
+
+        // 将房间状态设为 CLOSED
+        await roomsCollection.doc(roomId).update({
+            data: {
+                status: 'CLOSED',
+                updated_at: db.serverDate()
+            }
+        });
+
+        return { success: true, message: '房间已删除' };
+    } catch (e) {
+        console.error('[roomManager] deleteRoom error:', e);
+        return { success: false, error: 'DELETE_ERROR', message: e.message };
+    }
+}
+
+/**
+ * 修改房间名称 (仅房主)
+ */
+async function handleRenameRoom(openid, data) {
+    const { roomId, newName } = data;
+
+    if (!newName || newName.trim() === '') {
+        return { success: false, error: 'INVALID_NAME', message: '房间名称不能为空' };
+    }
+
+    try {
+        const roomRes = await roomsCollection.doc(roomId).get();
+        const room = roomRes.data;
+
+        // 验证房主身份
+        if (room.host_openid !== openid) {
+            return { success: false, error: 'NOT_HOST', message: '只有房主可以修改房间名称' };
+        }
+
+        // 更新房间名称
+        await roomsCollection.doc(roomId).update({
+            data: {
+                roomName: newName.trim(),
+                updated_at: db.serverDate()
+            }
+        });
+
+        return { success: true, message: '房间名称已更新' };
+    } catch (e) {
+        console.error('[roomManager] renameRoom error:', e);
+        return { success: false, error: 'RENAME_ERROR', message: e.message };
+    }
+}
+
+/**
+ * 重新进入房间（用于房主或成员重新加入）
+ * 如果用户不在成员列表中，自动加入
+ * 如果是房主重新进入，恢复房间状态
+ */
+async function handleRejoin(openid, data) {
+    const { roomId, userInfo } = data;
+
+    try {
+        const roomRes = await roomsCollection.doc(roomId).get();
+        const room = roomRes.data;
+
+        if (!room) {
+            return { success: false, error: 'NOT_FOUND', message: '房间不存在' };
+        }
+
+        // 检查房间是否已关闭
+        if (room.status === 'CLOSED') {
+            return { success: false, error: 'ROOM_CLOSED', message: '房间已结束' };
+        }
+
+        const isHost = room.host_openid === openid;
+        const alreadyIn = room.members.some(m => m.openid === openid);
+
+        // 如果已在房间中，直接返回成功
+        if (alreadyIn) {
+            return {
+                success: true,
+                isHost: isHost,
+                room: room,
+                message: '已在房间中'
+            };
+        }
+
+        // 用户不在成员列表中，需要加入
+        const newMember = {
+            openid: openid,
+            nickname: userInfo?.nickName || (isHost ? '房主' : '饭搭子'),
+            avatarUrl: userInfo?.avatarUrl || '',
+            isHost: isHost,
+            joinedAt: db.serverDate()
+        };
+
+        const updateData = {
+            members: _.push(newMember),
+            updated_at: db.serverDate()
+        };
+
+        // 如果是房主重新进入且房间处于 IDLE 状态，恢复为之前的可用状态
+        if (isHost && room.status === 'IDLE') {
+            // 如果有菜单则恢复为 MENU_SYNCED，否则恢复为 WAITING
+            updateData.status = (room.menu && room.menu.items && room.menu.items.length > 0)
+                ? 'MENU_SYNCED'
+                : 'WAITING';
+        }
+
+        await roomsCollection.doc(roomId).update({ data: updateData });
+
+        return {
+            success: true,
+            isHost: isHost,
+            message: '已重新加入房间'
+        };
+    } catch (e) {
+        console.error('[roomManager] rejoin error:', e);
+        return { success: false, error: 'REJOIN_ERROR', message: e.message };
+    }
+}
+
+/**
+ * 重置房间（用于开始下一轮，房间复用）
+ * 保留菜单和成员，重置游戏状态
+ */
+async function handleResetRoom(openid, data) {
+    const { roomId } = data;
+
+    try {
+        const roomRes = await roomsCollection.doc(roomId).get();
+        const room = roomRes.data;
+
+        // 验证房主身份
+        if (room.host_openid !== openid) {
+            return { success: false, error: 'NOT_HOST', message: '只有房主可以重置房间' };
+        }
+
+        // 重置房间状态，保留菜单和成员
+        const newStatus = (room.menu?.items?.length > 0) ? 'MENU_SYNCED' : 'WAITING';
+
+        await roomsCollection.doc(roomId).update({
+            data: {
+                status: newStatus,
+                round: {},
+                votes: _.set({}),    // 显式重置 votes 为空对象
+                voteResult: null,
+                confirmedAt: null,
+                updated_at: db.serverDate()
+            }
+        });
+
+        return { success: true, message: '房间已重置，可以开始下一轮' };
+    } catch (e) {
+        console.error('[roomManager] resetRoom error:', e);
+        return { success: false, error: 'RESET_ERROR', message: e.message };
+    }
+}
+
+// ==========================================
+// 投票相关 Handlers
+// ==========================================
+
+/**
+ * 开始投票 (仅房主)
+ * @param {Object} voteConfig - 投票配置
+ *   - maxVotes: 每人最多投票数 (默认3)
+ *   - timeLimit: 投票时限秒数 (默认60，0表示无限制)
+ */
+async function handleStartVote(openid, data) {
+    const { roomId, voteConfig = {} } = data;
+
+    // 1. 验证房主身份
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    if (room.host_openid !== openid) {
+        return { success: false, error: 'NOT_HOST', message: '只有房主可以开始投票' };
+    }
+
+    if (!room.menu || !room.menu.items || room.menu.items.length === 0) {
+        return { success: false, error: 'NO_MENU', message: '请先同步菜单' };
+    }
+
+    // 2. 设置投票配置
+    const config = {
+        maxVotes: voteConfig.maxVotes || 3,
+        timeLimit: voteConfig.timeLimit || 60,
+        startTime: Date.now()
+    };
+
+    // 3. 更新房间状态
+    await roomsCollection.doc(roomId).update({
+        data: {
+            status: 'VOTING',
+            voteConfig: config,
+            votes: _.set({}),  // 显式重置 votes 为空对象
+            voteResult: null,
+            updated_at: db.serverDate()
+        }
+    });
+
+    return { success: true, voteConfig: config };
+}
+
+/**
+ * 提交投票
+ * @param {Array} itemIds - 用户投票的菜单项 ID 列表
+ */
+async function handleSubmitVote(openid, data) {
+    const { roomId, itemIds = [] } = data;
+
+    // 1. 获取房间信息
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 2. 验证房间状态
+    if (room.status !== 'VOTING') {
+        return { success: false, error: 'NOT_VOTING', message: '当前不在投票阶段' };
+    }
+
+    // 3. 验证用户是否在房间中
+    const isMember = room.members.some(m => m.openid === openid);
+    if (!isMember) {
+        return { success: false, error: 'NOT_MEMBER', message: '你不是房间成员' };
+    }
+
+    // 4. 验证投票数量
+    const maxVotes = room.voteConfig?.maxVotes || 3;
+    if (itemIds.length > maxVotes) {
+        return { success: false, error: 'TOO_MANY_VOTES', message: `最多只能投 ${maxVotes} 票` };
+    }
+
+    // 5. 验证投票项有效性
+    const validIds = room.menu.items.map(item => item.id);
+    const invalidIds = itemIds.filter(id => !validIds.includes(id));
+    if (invalidIds.length > 0) {
+        return { success: false, error: 'INVALID_ITEMS', message: '包含无效的投票项' };
+    }
+
+    // 6. 保存投票
+    const updateData = {};
+    updateData[`votes.${openid}`] = itemIds;
+    updateData.updated_at = db.serverDate();
+
+    await roomsCollection.doc(roomId).update({ data: updateData });
+
+    return { success: true, votedItems: itemIds };
+}
+
+/**
+ * 结束投票并统计结果 (仅房主)
+ */
+async function handleEndVote(openid, data) {
+    const { roomId } = data;
+
+    // 1. 获取房间信息
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 2. 验证房主身份
+    if (room.host_openid !== openid) {
+        return { success: false, error: 'NOT_HOST', message: '只有房主可以结束投票' };
+    }
+
+    if (room.status !== 'VOTING') {
+        return { success: false, error: 'NOT_VOTING', message: '当前不在投票阶段' };
+    }
+
+    // 3. 统计投票结果
+    const votes = room.votes || {};
+    const voteCount = {};
+
+    // 初始化所有菜单项的票数为 0
+    room.menu.items.forEach(item => {
+        voteCount[item.id] = { id: item.id, name: item.name, count: 0 };
+    });
+
+    // 统计每个选项的票数
+    Object.values(votes).forEach(userVotes => {
+        userVotes.forEach(itemId => {
+            if (voteCount[itemId]) {
+                voteCount[itemId].count++;
+            }
+        });
+    });
+
+    // 4. 按票数排序
+    const voteResult = Object.values(voteCount)
+        .sort((a, b) => b.count - a.count);
+
+    // 5. 更新房间状态
+    await roomsCollection.doc(roomId).update({
+        data: {
+            status: 'VOTE_RESULT',
+            voteResult: voteResult,
+            updated_at: db.serverDate()
+        }
+    });
+
+    return { success: true, voteResult };
+}
+
+/**
+ * 从投票结果中随机摇奖 (仅房主)
+ * 根据投票结果的 Top-N 进行加权随机
+ */
+async function handleRollFromVote(openid, data) {
+    const { roomId, topN = 3 } = data;
+
+    // 1. 获取房间信息
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 2. 验证房主身份
+    if (room.host_openid !== openid) {
+        return { success: false, error: 'NOT_HOST', message: '只有房主可以开始摇奖' };
+    }
+
+    // 允许在 VOTE_RESULT 或 RESULT 状态下调用（支持"换一个"功能）
+    if (room.status !== 'VOTE_RESULT' && room.status !== 'RESULT') {
+        return { success: false, error: 'NO_VOTE_RESULT', message: '请先完成投票' };
+    }
+
+    // 3. 从 Top-N 中随机选择
+    const voteResult = room.voteResult || [];
+    const topItems = voteResult.slice(0, topN).filter(item => item.count > 0);
+
+    if (topItems.length === 0) {
+        // 如果没有人投票，从全部菜单中随机
+        const randomItem = room.menu.items[Math.floor(Math.random() * room.menu.items.length)];
+        topItems.push({ id: randomItem.id, name: randomItem.name, count: 0 });
+    }
+
+    // 加权随机：票数越多，被选中概率越大
+    const totalWeight = topItems.reduce((sum, item) => sum + (item.count + 1), 0);
+    let random = Math.random() * totalWeight;
+    let selectedItem = topItems[0];
+
+    for (const item of topItems) {
+        random -= (item.count + 1);
+        if (random <= 0) {
+            selectedItem = item;
+            break;
+        }
+    }
+
+    // 4. 更新房间状态
+    // 注意：round 可能是 null，需要先删除再设置
+    const newRound = {
+        target_id: selectedItem.id,
+        target_name: selectedItem.name,
+        start_ts: Date.now(),
+        fromVote: true
+    };
+
+    // 先删除 round 字段（如果是 null 的话）
+    try {
+        await roomsCollection.doc(roomId).update({
+            data: {
+                round: _.remove()
+            }
+        });
+    } catch (e) {
+        // 忽略删除失败的情况
+        console.log('[handleRollFromVote] Remove round failed, continuing:', e.message);
+    }
+
+    // 再设置新值
+    await roomsCollection.doc(roomId).update({
+        data: {
+            status: 'ROLLING',
+            round: newRound,
+            updated_at: db.serverDate()
+        }
+    });
+
+    return {
+        success: true,
+        targetId: selectedItem.id,
+        targetName: selectedItem.name
+    };
+}
+
+/**
+ * 确认投票第一名为最终结果 (仅房主，无平局时使用)
+ */
+async function handleConfirmTopOne(openid, data) {
+    const { roomId } = data;
+
+    // 1. 获取房间信息
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 2. 验证房主身份
+    if (room.host_openid !== openid) {
+        return { success: false, error: 'NOT_HOST', message: '只有房主可以确认结果' };
+    }
+
+    if (room.status !== 'VOTE_RESULT') {
+        return { success: false, error: 'NO_VOTE_RESULT', message: '请先完成投票' };
+    }
+
+    // 3. 获取第一名
+    const voteResult = room.voteResult || [];
+    if (voteResult.length === 0) {
+        return { success: false, error: 'NO_RESULT', message: '没有投票结果' };
+    }
+
+    const topOne = voteResult[0];
+
+    // 4. 更新房间状态，直接进入 RESULT
+    const newRound = {
+        target_id: topOne.id,
+        target_name: topOne.name,
+        start_ts: Date.now(),
+        fromVote: true,
+        confirmedTopOne: true  // 标记为直接确认第一名
+    };
+
+    // 先清理可能的旧 round
+    try {
+        await roomsCollection.doc(roomId).update({
+            data: { round: _.remove() }
+        });
+    } catch (e) {
+        console.log('[handleConfirmTopOne] Remove round failed, continuing:', e.message);
+    }
+
+    // 直接进入 RESULT 状态（跳过 ROLLING 动画）
+    await roomsCollection.doc(roomId).update({
+        data: {
+            status: 'RESULT',
+            round: newRound,
+            updated_at: db.serverDate()
+        }
+    });
+
+    return {
+        success: true,
+        targetId: topOne.id,
+        targetName: topOne.name,
+        message: `已确认：${topOne.name}`
+    };
+}
+
+// ==========================================
+// 一起摇奖相关 Handlers
+// ==========================================
+
+/**
+ * 发起摇奖（房主）- 进入 READY_TO_ROLL 状态
+ * 预先生成结果，等待所有人准备
+ */
+async function handleInitiateRoll(openid, data) {
+    const { roomId, excludeIds = [] } = data;
+
+    // 1. 验证房主身份
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    if (room.host_openid !== openid) {
+        return { success: false, error: 'NOT_HOST', message: '只有房主可以发起摇奖' };
+    }
+
+    // 检查人数：至少需要2人才能发起摇奖
+    if (room.members.length < 2) {
+        return { success: false, error: 'NOT_ENOUGH_MEMBERS', message: '至少需要2人才能发起摇奖，请等待其他人加入' };
+    }
+
+    if (!room.menu || !room.menu.items || room.menu.items.length === 0) {
+        return { success: false, error: 'NO_MENU', message: '请先同步菜单' };
+    }
+
+    // 2. 过滤可选项
+    const availableItems = room.menu.items.filter(item =>
+        item.enabled !== false && !excludeIds.includes(item.id)
+    );
+
+    if (availableItems.length === 0) {
+        return { success: false, error: 'NO_ITEMS', message: '没有可选项了' };
+    }
+
+    // 3. 预先生成结果（但不暴露给客户端）
+    const randomIndex = Math.floor(Math.random() * availableItems.length);
+    const targetItem = availableItems[randomIndex];
+
+    // 4. 初始化准备状态
+    const rollReady = {};
+    room.members.forEach(m => {
+        rollReady[m.openid] = false;
+    });
+
+    const rollConfig = {
+        startTime: Date.now(),
+        timeLimit: 10 // 10 秒准备时间
+    };
+
+    // 5. 更新房间状态
+    const newRound = {
+        target_id: targetItem.id,
+        target_name: targetItem.name,
+        start_ts: Date.now()
+    };
+
+    // 先清理可能的旧 round
+    try {
+        await roomsCollection.doc(roomId).update({
+            data: { round: _.remove() }
+        });
+    } catch (e) {
+        console.log('[handleInitiateRoll] Remove round failed, continuing:', e.message);
+    }
+
+    // 更新状态
+    await roomsCollection.doc(roomId).update({
+        data: {
+            status: 'READY_TO_ROLL',
+            round: newRound,
+            rollReady: rollReady,
+            rollConfig: rollConfig,
+            updated_at: db.serverDate()
+        }
+    });
+
+    return {
+        success: true,
+        message: '等待所有人准备'
+    };
+}
+
+/**
+ * 确认准备（所有成员）
+ */
+async function handleConfirmReady(openid, data) {
+    const { roomId } = data;
+
+    // 1. 获取房间信息
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 2. 验证房间状态
+    if (room.status !== 'READY_TO_ROLL') {
+        return { success: false, error: 'NOT_READY_TO_ROLL', message: '当前不在准备阶段' };
+    }
+
+    // 3. 验证用户是否在房间中
+    const isMember = room.members.some(m => m.openid === openid);
+    if (!isMember) {
+        return { success: false, error: 'NOT_MEMBER', message: '你不是房间成员' };
+    }
+
+    // 4. 更新准备状态
+    const updateData = {};
+    updateData[`rollReady.${openid}`] = true;
+    updateData.updated_at = db.serverDate();
+
+    await roomsCollection.doc(roomId).update({ data: updateData });
+
+    // 5. 检查是否全员已准备
+    const updatedRollReady = { ...room.rollReady, [openid]: true };
+    const allReady = room.members.every(m => updatedRollReady[m.openid] === true);
+
+    if (allReady) {
+        // 全员准备完成，触发摇奖
+        await roomsCollection.doc(roomId).update({
+            data: {
+                status: 'ROLLING',
+                updated_at: db.serverDate()
+            }
+        });
+        return { success: true, allReady: true, message: '全员准备完成，开始摇奖！' };
+    }
+
+    return { success: true, allReady: false, message: '已准备' };
+}
+
+/**
+ * 检查并触发摇奖（客户端轮询调用）
+ * 用于检测超时自动触发
+ */
+async function handleCheckAndTriggerRoll(openid, data) {
+    const { roomId } = data;
+
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    if (room.status !== 'READY_TO_ROLL') {
+        return { success: true, triggered: false, message: '不在准备阶段' };
+    }
+
+    const rollConfig = room.rollConfig || {};
+    const startTime = rollConfig.startTime || 0;
+    const timeLimit = (rollConfig.timeLimit || 10) * 1000;
+
+    // 检查是否超时
+    if (Date.now() - startTime > timeLimit) {
+        // 超时，直接触发摇奖
+        await roomsCollection.doc(roomId).update({
+            data: {
+                status: 'ROLLING',
+                updated_at: db.serverDate()
+            }
+        });
+        return { success: true, triggered: true, message: '超时，自动开始摇奖' };
+    }
+
+    // 检查是否全员已准备
+    const rollReady = room.rollReady || {};
+    const allReady = room.members.every(m => rollReady[m.openid] === true);
+
+    if (allReady) {
+        await roomsCollection.doc(roomId).update({
+            data: {
+                status: 'ROLLING',
+                updated_at: db.serverDate()
+            }
+        });
+        return { success: true, triggered: true, message: '全员准备完成' };
+    }
+
+    return { success: true, triggered: false };
+}
+
+
+// ==========================================
+// 主入口
+// ==========================================
+exports.main = async (event, context) => {
+    const { action, data } = event;
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+
+    console.log(`[roomManager] Action: ${action}, OpenID: ${openid}`);
+
+    try {
+        switch (action) {
+            case 'create':
+                return await handleCreate(openid, data || {});
+            case 'join':
+                return await handleJoin(openid, data || {});
+            case 'syncMenu':
+                return await handleSyncMenu(openid, data || {});
+            case 'startRoll':
+                return await handleStartRoll(openid, data || {});
+            case 'showResult':
+                return await handleShowResult(openid, data || {});
+            case 'confirmResult':
+                return await handleConfirmResult(openid, data || {});
+            case 'leave':
+                return await handleLeave(openid, data || {});
+            case 'getRoom':
+                return await handleGetRoom(openid, data || {});
+            case 'getMyRooms':
+                return await handleGetMyRooms(openid, data || {});
+            case 'deleteRoom':
+                return await handleDeleteRoom(openid, data || {});
+            case 'renameRoom':
+                return await handleRenameRoom(openid, data || {});
+            case 'rejoin':
+                return await handleRejoin(openid, data || {});
+            case 'resetRoom':
+                return await handleResetRoom(openid, data || {});
+            // 投票相关 actions
+            case 'startVote':
+                return await handleStartVote(openid, data || {});
+            case 'submitVote':
+                return await handleSubmitVote(openid, data || {});
+            case 'endVote':
+                return await handleEndVote(openid, data || {});
+            case 'rollFromVote':
+                return await handleRollFromVote(openid, data || {});
+            case 'confirmTopOne':
+                return await handleConfirmTopOne(openid, data || {});
+            // 一起摇奖相关 actions
+            case 'initiateRoll':
+                return await handleInitiateRoll(openid, data || {});
+            case 'confirmReady':
+                return await handleConfirmReady(openid, data || {});
+            case 'checkAndTriggerRoll':
+                return await handleCheckAndTriggerRoll(openid, data || {});
+            default:
+                return { success: false, error: 'UNKNOWN_ACTION', message: `未知操作: ${action}` };
+        }
+    } catch (err) {
+        console.error('[roomManager] Error:', err);
+        return { success: false, error: 'SERVER_ERROR', message: err.message };
+    }
+};

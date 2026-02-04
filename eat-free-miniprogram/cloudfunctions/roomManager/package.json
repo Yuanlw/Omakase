@@ -1,0 +1,10 @@
+{
+    "name": "roomManager",
+    "version": "1.0.0",
+    "description": "饭搭子模式 - 房间管理云函数",
+    "main": "index.js",
+    "dependencies": {
+        "wx-server-sdk": "latest"
+    },
+    "private": true
+}

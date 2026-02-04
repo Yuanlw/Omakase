@@ -1,6 +1,31 @@
 <!--pages/settings/settings.wxml-->
 <view class="page-container">
   
+  <!-- 个人资料 -->
+  <view class="ios-list-group">
+    <view class="ios-list-header">个人资料</view>
+    <view class="ios-list-container">
+      
+      <view class="ios-cell profile-cell" bindtap="onProfileCardTap">
+        <!-- 头像 -->
+        <view class="avatar-display">
+          <image wx:if="{{userInfo.avatarUrl}}" class="profile-avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="profile-avatar-placeholder">👤</view>
+        </view>
+        
+        <!-- 昵称区域 -->
+        <view class="profile-info">
+          <view class="profile-nickname">{{userInfo.nickName || '点击设置昵称'}}</view>
+        </view>
+        
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+    </view>
+  </view>
+
   <!-- 交互设置 -->
   <view class="ios-list-group">
     <view class="ios-list-header">交互</view>
@@ -105,6 +130,44 @@
   <view class="ios-list-group">
     <view class="ios-list-container">
       
+      <view class="ios-cell ios-cell-access" bindtap="onOpenHistory">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">📋</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">历史记录</view>
+        </view>
+        <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+      <!-- v2.0: 成就入口 -->
+      <view class="ios-cell ios-cell-access" bindtap="onOpenAchievements">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">🏆</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">我的成就</view>
+        </view>
+        <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+      <!-- v2.0: 数据洞察 -->
+      <view class="ios-cell ios-cell-access" bindtap="onOpenStats">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">📊</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">数据洞察</view>
+        </view>
+        <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
       <view class="ios-cell ios-cell-access" bindtap="onImportByCode">
         <view class="ios-cell-icon-container">
           <image class="ios-cell-icon" src="/images/settings/import.svg" mode="aspectFit"></image>
@@ -315,5 +378,71 @@
     
     <!-- 关闭按钮 -->
     <button class="feed-close-btn" bindtap="onCloseFeedModal">下次一定</button>
+  </view>
+</view>
+
+<!-- 昵称编辑弹窗 -->
+<view class="modal-mask {{showNicknameModal ? 'show' : ''}}" bindtap="onCloseNicknameModal">
+  <view class="modal" catchtap="stopPropagation">
+    <view class="modal-header">
+      <text class="modal-title">设置昵称</text>
+    </view>
+    <view class="modal-content">
+      <input 
+        class="input-field"
+        type="nickname"
+        value="{{nicknameInput}}"
+        bindinput="onNicknameInput"
+        bindblur="onNicknameBlur"
+        placeholder="请输入昵称"
+        maxlength="20"
+        focus="{{showNicknameModal}}"
+      />
+    </view>
+    <view class="modal-footer">
+      <button class="modal-btn cancel" bindtap="onCloseNicknameModal">取消</button>
+      <button class="modal-btn confirm" bindtap="onConfirmNickname">保存</button>
+    </view>
+  </view>
+</view>
+
+<!-- 个人资料引导弹窗 -->
+<view class="modal-mask {{showProfileGuide ? 'show' : ''}}" bindtap="onCloseProfileGuide">
+  <view class="profile-guide-modal" catchtap="stopPropagation">
+    <view class="guide-header">
+      <text class="guide-title">完善个人资料</text>
+      <text class="guide-subtitle">用于在多人房间中展示</text>
+    </view>
+    
+    <view class="guide-content">
+      <!-- 头像选择 -->
+      <view class="guide-avatar-section">
+        <button class="guide-avatar-btn" open-type="chooseAvatar" bindchooseavatar="onGuideChooseAvatar">
+          <image wx:if="{{guideAvatarUrl}}" class="guide-avatar-img" src="{{guideAvatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="guide-avatar-placeholder">
+            <text class="guide-avatar-icon">📷</text>
+            <text class="guide-avatar-hint">点击选择头像</text>
+          </view>
+        </button>
+      </view>
+      
+      <!-- 昵称输入 -->
+      <view class="guide-nickname-section">
+        <input 
+          class="guide-nickname-input"
+          type="nickname"
+          value="{{guideNickname}}"
+          bindinput="onGuideNicknameInput"
+          bindblur="onGuideNicknameBlur"
+          placeholder="输入昵称"
+          maxlength="20"
+        />
+      </view>
+    </view>
+    
+    <view class="guide-footer">
+      <button class="guide-btn-skip" bindtap="onCloseProfileGuide">稍后设置</button>
+      <button class="guide-btn-save" bindtap="onSaveProfileGuide">保存</button>
+    </view>
   </view>
 </view>

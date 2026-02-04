@@ -1,0 +1,83 @@
+<view class="page-container">
+    <!-- 自定义导航栏 -->
+    <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
+        <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
+            <view class="nav-back" bindtap="onBack">
+                <text class="back-chevron">‹</text>
+            </view>
+            <text class="nav-title">历史记录</text>
+        </view>
+    </view>
+
+    <!-- 内容区域 -->
+    <view class="content-wrapper" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+        <!-- 空状态 -->
+        <view class="empty-state" wx:if="{{isEmpty}}">
+            <view class="empty-icon">📭</view>
+            <view class="empty-text">看来你还没有开始记录</view>
+            <view class="empty-hint">去首页摇一摇吧</view>
+        </view>
+
+        <!-- 历史列表 (iOS Grouped Style) -->
+        <scroll-view class="history-list" scroll-y wx:else>
+            <view class="list-padding">
+                <view class="ios-list-group" wx:for="{{groupedHistory}}" wx:key="date">
+                    
+                    <!-- 日期标题 -->
+                    <view class="ios-list-header">
+                        <text class="header-main">{{item.displayDate}}</text>
+                        <text class="header-sub" wx:if="{{item.displayDate !== item.date}}">{{item.date}}</text>
+                    </view>
+
+                    <!-- 列表容器 -->
+                    <view class="ios-list-container">
+                        <view class="ios-cell {{record.statusClass === 'status-rejected' ? 'cell-rejected' : ''}}" 
+                            wx:for="{{item.items}}" 
+                            wx:for-item="record" 
+                            wx:key="timestamp"
+                            data-itemid="{{record.itemId}}"
+                            data-timestamp="{{record.timestamp}}"
+                            bindlongpress="onLongPressItem"
+                            hover-class="cell-hover">
+                            
+                            <!-- 图标 -->
+                            <view class="ios-cell-icon-container">
+                                <view class="food-icon">{{record.icon}}</view>
+                            </view>
+                            
+                            <!-- 内容 -->
+                            <view class="ios-cell-body">
+                                <view class="cell-top">
+                                    <text class="food-name">{{record.name}}</text>
+                                    <view class="time-badge">{{record.displayTime}}</view>
+                                </view>
+                                <view class="cell-bottom">
+                                    <view class="tags-row" wx:if="{{record.tags && record.tags.length > 0}}">
+                                        <text wx:for="{{record.tags}}" wx:for-item="tag" wx:key="text">{{tag.text}}</text>
+                                        <text wx:if="{{index < record.tags.length - 1}}"> • </text>
+                                    </view>
+                                </view>
+                            </view>
+
+                            <!-- 状态指示 (右侧) -->
+                            <view class="ios-cell-ft">
+                                <view class="status-indicator {{record.statusClass}}">
+                                    <text wx:if="{{record.statusClass === 'status-accepted'}}">已选</text>
+                                    <text wx:if="{{record.statusClass === 'status-rejected'}}">错过</text>
+                                    <text wx:if="{{record.statusClass === 'status-pending'}}">纠结</text>
+                                </view>
+                            </view>
+
+                        </view>
+                    </view>
+                    
+                </view>
+
+                <!-- 底部清空 -->
+                <view class="footer-action" wx:if="{{!isEmpty}}">
+                    <view class="ios-list-footer-link" bindtap="onClearAll">清空所有历史记录</view>
+                </view>
+            </view>
+        </scroll-view>
+    </view>
+</view>

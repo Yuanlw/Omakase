@@ -5,6 +5,7 @@ let baseEngine = null;
 let historyManager = null;
 let decision = null;
 let aiEngine = null;
+let achievementManager = null;
 
 try {
     listManager = require('../../utils/list-manager')
@@ -19,6 +20,8 @@ try {
     console.log('Index JS: required decision')
     aiEngine = require('../../utils/ai-engine')
     console.log('Index JS: required aiEngine')
+    achievementManager = require('../../utils/achievement-manager')
+    console.log('Index JS: required achievementManager')
 } catch (e) {
     console.error('Index JS: require failed', e)
 }
@@ -42,6 +45,15 @@ Page({
         displayIcon: '', // 新增展示图标
         impactClass: '', // 容器震动类
         flashClass: '',  // 闪光类
+
+        // 短期记忆：本轮被拒绝的选项ID列表
+        sessionExcludeIds: [],
+
+        // v2.0 标签筛选
+        showTagFilter: false,      // 标签筛选面板显示状态
+        availableTags: [],         // 当前清单中可用的标签
+        selectedTags: [],          // 用户选中的标签
+        tagDisplayNames: {},       // 标签显示名称映射
 
         // 导航栏相关
         statusBarHeight: 20,
@@ -120,10 +132,27 @@ Page({
         const currentList = listManager.getCurrentList()
         console.log('Current list:', currentList)
 
+        // v2.0: 提取当前清单中的所有标签
+        const tagSet = new Set()
+        if (currentList && currentList.items) {
+            currentList.items.forEach(item => {
+                if (item.tags && Array.isArray(item.tags)) {
+                    item.tags.forEach(tag => tagSet.add(tag))
+                }
+            })
+        }
+        const availableTags = Array.from(tagSet).sort()
+
+        // 引入公共 Tag 映射
+        const { TAG_DISPLAY_NAMES } = require('../../utils/constants');
+
         this.setData({
             allLists: lists,
             currentList: currentList,
-            hasItems: currentList && currentList.items && currentList.items.filter(i => i.enabled).length > 0
+            hasItems: currentList && currentList.items && currentList.items.filter(i => i.enabled).length > 0,
+            availableTags: availableTags,
+            tagDisplayNames: TAG_DISPLAY_NAMES,
+            selectedTags: []  // 切换清单时重置筛选
         })
 
         // Trigger AI Prefetch if enabled
@@ -143,8 +172,13 @@ Page({
     /**
      * 开始随机选择
      */
-    onStartRandom: function () {
+    onStartRandom: function (isRetry = false) {
         if (this.data.isAnimating) return
+
+        // 如果不是重试，清空本轮排除列表（新的一轮开始）
+        if (!isRetry) {
+            this.setData({ sessionExcludeIds: [] })
+        }
 
         const list = this.data.currentList
         if (!list || !list.items || list.items.length === 0) {
@@ -155,10 +189,22 @@ Page({
             return
         }
 
-        const validItems = list.items.filter(item => item.enabled)
+        // v2.0: 先按启用状态过滤，再按标签过滤
+        let validItems = list.items.filter(item => item.enabled)
+
+        // 如果用户选择了标签，只保留包含任意选中标签的选项
+        const selectedTags = this.data.selectedTags
+        if (selectedTags && selectedTags.length > 0) {
+            validItems = validItems.filter(item => {
+                if (!item.tags || !Array.isArray(item.tags)) return false
+                // 选项的标签与用户选择的标签有交集即可
+                return item.tags.some(tag => selectedTags.includes(tag))
+            })
+        }
+
         if (validItems.length === 0) {
             wx.showToast({
-                title: '没有启用的选项',
+                title: selectedTags.length > 0 ? '没有匹配的选项，请调整筛选' : '没有启用的选项',
                 icon: 'none'
             })
             return
@@ -232,22 +278,34 @@ Page({
      * 停止随机，展示结果
      */
     stopRandom: function (items) {
-        // 1. 策略分发
         const settings = storage.getSettings()
-        let weightedItems = null;
+        let result = null;
 
+        // v2.0: 优先从 AI 队列消费
         if (settings.useAI) {
-            weightedItems = aiEngine.calculateWeights(items);
-            if (!weightedItems) {
-                console.log('Index JS: AI not ready, fallback to Base');
-                weightedItems = baseEngine.calculateWeights(items);
+            result = aiEngine.consumeNext(items, this.data.sessionExcludeIds);
+            if (result) {
+                console.log('[Index] Using AI recommendation:', result.name);
+            } else {
+                console.log('[Index] AI queue empty or not ready, fallback to Base');
             }
-        } else {
-            weightedItems = baseEngine.calculateWeights(items);
         }
 
-        // 2. 加权随机
-        let result = decision.weightedRandomPick(weightedItems);
+        // 降级策略：BaseEngine + 加权随机
+        if (!result) {
+            const weightedItems = baseEngine.calculateWeights(items);
+            result = decision.weightedRandomPick(weightedItems, this.data.sessionExcludeIds);
+        }
+
+        // 如果所有选项都被排除了，清空排除列表重新开始
+        if (!result) {
+            console.log('[Index] All items excluded, resetting session...');
+            this.setData({ sessionExcludeIds: [] });
+            const weightedItems = baseEngine.calculateWeights(items);
+            result = decision.weightedRandomPick(weightedItems, []);
+        }
+
+        // 兜底：如果还是没有结果，随机选一个
         if (!result) {
             const finalIndex = Math.floor(Math.random() * items.length);
             result = items[finalIndex];
@@ -312,13 +370,32 @@ Page({
         // 更新历史记录为"接受"
         historyManager.updateLastAccepted(true)
 
-        // 关闭弹窗，老虎机显示结果
+        // 关闭弹窗，老虎机显示结果，清空本轮排除列表
         const pending = this._pendingResult
         this.setData({
             showResultModal: false,
             displayText: pending ? pending.name : this.data.displayText,
-            displayIcon: pending ? pending.icon : this.data.displayIcon
+            displayIcon: pending ? pending.icon : this.data.displayIcon,
+            sessionExcludeIds: []  // 接受结果后，下一轮重新开始
         })
+
+        // v2.0: 触发成就检测
+        if (achievementManager && pending) {
+            const recentHistory = historyManager.getRecent(1);
+            if (recentHistory && recentHistory.length > 0) {
+                const newAchievements = achievementManager.recordDecision({
+                    id: recentHistory[0].itemId,
+                    name: pending.name
+                });
+                // 显示解锁提示
+                if (newAchievements && newAchievements.length > 0) {
+                    setTimeout(() => {
+                        achievementManager.showUnlockToast(newAchievements[0]);
+                    }, 500);
+                }
+            }
+        }
+
         this._pendingResult = null
     },
 
@@ -329,15 +406,38 @@ Page({
         // 更新当前历史记录为"拒绝"
         historyManager.updateLastAccepted(false)
 
+        // 将当前结果加入本轮排除列表
+        const pending = this._pendingResult
+        if (pending) {
+            // 从历史记录中获取刚才的结果ID
+            const recentHistory = historyManager.getRecent(1);
+            if (recentHistory && recentHistory.length > 0) {
+                const rejectedId = recentHistory[0].itemId;
+                const newExcludeIds = [...this.data.sessionExcludeIds, rejectedId];
+                this.setData({ sessionExcludeIds: newExcludeIds });
+                console.log('[Index] Added to session exclude:', rejectedId, 'Total excluded:', newExcludeIds.length);
+            }
+        }
+
+        // v2.0: 记录换一个次数，触发成就检测（选择困难症）
+        if (achievementManager) {
+            const newAchievements = achievementManager.recordReroll();
+            if (newAchievements && newAchievements.length > 0) {
+                setTimeout(() => {
+                    achievementManager.showUnlockToast(newAchievements[0]);
+                }, 300);
+            }
+        }
+
         // 关闭当前弹窗
         this.setData({ showResultModal: false })
 
         // 轻微震动反馈
         wx.vibrateShort({ type: 'light' })
 
-        // 重新开始随机
+        // 重新开始随机（标记为重试，不清空排除列表）
         setTimeout(() => {
-            this.onStartRandom()
+            this.onStartRandom(true)  // isRetry = true
         }, 100)
     },
 
@@ -420,6 +520,38 @@ Page({
     },
 
     /**
+     * 创建新菜单
+     */
+    onCreateList: function () {
+        wx.showModal({
+            title: '新建菜单',
+            editable: true,
+            placeholderText: '请输入菜单名称',
+            success: (res) => {
+                if (res.confirm && res.content && res.content.trim()) {
+                    const name = res.content.trim()
+                    if (name.length > 20) {
+                        wx.showToast({ title: '名称最多20个字', icon: 'none' })
+                        return
+                    }
+                    // 创建新清单
+                    const newList = listManager.createList(name)
+                    // 设置为当前清单
+                    listManager.setCurrentList(newList.id)
+                    // 刷新数据
+                    this.initData()
+                    // 关闭选择器
+                    this.onCloseListPicker()
+                    // 跳转到编辑页
+                    wx.navigateTo({
+                        url: `/pages/edit/edit?id=${newList.id}`
+                    })
+                }
+            }
+        })
+    },
+
+    /**
      * 编辑当前清单
      */
     onEditList: function () {
@@ -478,6 +610,15 @@ Page({
         })
     },
 
+    /**
+     * 进入饭搭子模式
+     */
+    onEnterMultiMode: function () {
+        wx.navigateTo({
+            url: '/pages/multi-lobby/multi-lobby'
+        })
+    },
+
     stopPropagation: function () {
         // 阻止冒泡
     },
@@ -486,6 +627,16 @@ Page({
      * 用户点击右上角分享
      */
     onShareAppMessage: function () {
+        // v2.0: 记录分享，触发成就检测
+        if (achievementManager) {
+            const newAchievements = achievementManager.recordShare();
+            if (newAchievements && newAchievements.length > 0) {
+                setTimeout(() => {
+                    achievementManager.showUnlockToast(newAchievements[0]);
+                }, 500);
+            }
+        }
+
         return {
             title: '今天吃什么？点一下，Omakase 3秒帮你决定！',
             path: '/pages/index/index',
@@ -508,14 +659,18 @@ Page({
         const iconMap = {
             // 面食类
             '面': '🍜', '粉': '🍜', '拉面': '🍜', '乌冬': '🍜', '小面': '🍜',
-            '刀削面': '🍜', '热干面': '🍜', '炸酱面': '🍜', '意面': '🍝',
+            '刀削面': '🍜', '热干面': '🍜', '炸酱面': '🍜', '意面': '🍝', '烩面': '🍜', '米粉': '🍜', '螺蛳粉': '🍜',
             // 米饭类
             '饭': '🍚', '米': '🍚', '便当': '🍱', '盖浇': '🍛', '炒饭': '🍛',
-            '煲仔饭': '🍲', '黄焖鸡': '🍲',
+            '煲仔饭': '🍲', '黄焖鸡': '🍲', '自助': '🍽️', '称重': '⚖️',
             // 火锅/烫类
-            '火锅': '🥘', '锅': '🥘', '冒菜': '🥘', '麻辣烫': '🥣',
+            '火锅': '🍲', '锅': '🍲', '冒菜': '🍲', '麻辣烫': '🍲', '串串': '🍢',
             // 烧烤类
-            '烧烤': '🍢', '串': '🍢', '烤肉': '🥩',
+            '烧烤': '🍢', '串': '🍢', '烤肉': '🥩', '手抓肉': '🍖', '羊肉': '🍖',
+            // 中式菜肴
+            '炒菜': '🥘', '家常菜': '🥘', '川菜': '🌶️', '湘菜': '🌶️', '粤菜': '🥘',
+            // 汤/粥
+            '汤': '🥣', '粥': '🥣', '炖': '🍲',
             // 快餐类
             '汉堡': '🍔', '麦当劳': '🍔', '肯德基': '🍗', '炸鸡': '🍗',
             '沙县': '🥟', '披萨': '🍕',
@@ -567,5 +722,82 @@ Page({
             return `text-len-${len}`
         }
         return 'text-len-12' // Fallback for >12
+    },
+
+    // ========== v2.0 标签筛选 ==========
+
+    /**
+     * 打开标签筛选面板
+     */
+    onOpenTagFilter: function () {
+        this.setData({ showTagFilter: true })
+    },
+
+    /**
+     * 关闭标签筛选面板
+     */
+    onCloseTagFilter: function () {
+        this.setData({ showTagFilter: false })
+    },
+
+    /**
+     * 切换标签选中状态
+     */
+    onToggleTag: function (e) {
+        const tag = e.currentTarget.dataset.tag
+        const selectedTags = [...this.data.selectedTags]
+        const index = selectedTags.indexOf(tag)
+
+        if (index > -1) {
+            selectedTags.splice(index, 1)  // 取消选中
+        } else {
+            selectedTags.push(tag)  // 选中
+        }
+
+        this.setData({ selectedTags })
+        console.log('[TagFilter] Selected tags:', selectedTags)
+    },
+
+    /**
+     * 清空所有标签筛选
+     */
+    onClearTags: function () {
+        this.setData({ selectedTags: [] })
+    },
+
+    /**
+     * 确认标签筛选并关闭面板
+     */
+    onConfirmTagFilter: function () {
+        this.setData({ showTagFilter: false })
+        // 如果 AI 开启，触发重新预加载（带标签过滤的列表）
+        const settings = storage.getSettings()
+        if (settings.useAI) {
+            const filteredItems = this._getFilteredItems()
+            if (filteredItems.length > 0) {
+                aiEngine.clearCache()
+                aiEngine.prefetchWeights(filteredItems)
+            }
+        }
+    },
+
+    /**
+     * 获取筛选后的有效选项列表
+     */
+    _getFilteredItems: function () {
+        const list = this.data.currentList
+        if (!list || !list.items) return []
+
+        let items = list.items.filter(item => item.enabled)
+        const selectedTags = this.data.selectedTags
+
+        if (selectedTags && selectedTags.length > 0) {
+            items = items.filter(item => {
+                if (!item.tags || !Array.isArray(item.tags)) return false
+                return item.tags.some(tag => selectedTags.includes(tag))
+            })
+        }
+
+        return items
     }
 })
