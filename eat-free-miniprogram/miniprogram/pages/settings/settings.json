@@ -1,4 +1,7 @@
 {
     "navigationBarTitleText": "设置",
-    "navigationStyle": "default"
+    "navigationStyle": "default",
+    "usingComponents": {
+        "UserAvatar": "/components/UserAvatar/UserAvatar"
+    }
 }

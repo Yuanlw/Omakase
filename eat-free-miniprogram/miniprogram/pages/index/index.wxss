@@ -68,7 +68,17 @@ page {
   }
   
   .nav-multi-icon {
-    font-size: 36rpx; /* 稍微调大图标 */
+    width: 48rpx;
+    height: 48rpx;
+    /* Man (Short Hair) & Woman (Long Hair) - Line Art Style */
+    /* Color: #8B5A2B (Tea Brown) */
+    background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M7 10C8.65685 10 10 8.65685 10 7C10 5.34315 8.65685 4 7 4C5.34315 4 4 5.34315 4 7C4 8.65685 5.34315 10 7 10Z' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M1 20V19C1 16.7909 2.79086 15 5 15H9C11.2091 15 13 16.7909 13 19V20' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M17 10C18.6569 10 20 8.65685 20 7C20 5.34315 18.6569 4 17 4C15.3431 4 14 5.34315 14 7C14 8.65685 15.3431 10 17 10Z' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M11 20V19C11 16.7909 12.7909 15 15 15H19C21.2091 15 23 16.7909 23 19V20' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M20 7C20.5 7 22 7.5 22 9C22 10.5 21 12 20 12' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    opacity: 0.9;
+    /* Remove filters as we are using direct SVG color */
+    filter: none;
   }
 
 .nav-menu-btn {

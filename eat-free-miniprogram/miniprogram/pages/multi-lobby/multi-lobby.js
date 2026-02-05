@@ -15,6 +15,7 @@ Page({
         myLists: [],
         myRooms: [], // 我创建的房间列表
         selectedListId: null,
+        pickerIndex: 0, // 滚轮选择器索引
         isLoading: false,
         loadingText: '',
         isLoadingRooms: false, // 房间列表加载状态
@@ -171,6 +172,7 @@ Page({
         this.setData({
             showMenuPicker: true,
             selectedListId: this.data.myLists[0]?.id || null,
+            pickerIndex: 0,
             roomName: '' // 重置房间名称
         });
     },
@@ -206,6 +208,20 @@ Page({
     onSelectList(e) {
         const id = e.currentTarget.dataset.id;
         this.setData({ selectedListId: id });
+    },
+
+    /**
+     * 滚轮选择器变化
+     */
+    onPickerChange(e) {
+        const index = e.detail.value[0];
+        const selectedList = this.data.myLists[index];
+        if (selectedList) {
+            this.setData({
+                pickerIndex: index,
+                selectedListId: selectedList.id
+            });
+        }
     },
 
     /**

@@ -5,6 +5,7 @@
 
 const listManager = require('./utils/list-manager')
 const storage = require('./utils/storage')
+const AvatarLib = require('./utils/avatar-lib')
 
 App({
     /**
@@ -37,6 +38,32 @@ App({
 
         // 记录启动场景
         this.recordLaunchScene(options.scene)
+
+        // 初始化默认头像种子
+        this.initAvatarSeed()
+    },
+
+    /**
+     * 初始化默认头像种子
+     */
+    initAvatarSeed: function () {
+        const userInfo = storage.getUserInfo() || {}
+        if (!userInfo.avatarSeed) {
+            const seed = AvatarLib.generateSeed()
+            console.log('Generating new avatar seed:', seed)
+            userInfo.avatarSeed = seed
+
+            // 如果没有昵称，也生成一个默认昵称
+            if (!userInfo.nickName) {
+                const nickname = AvatarLib.getNickname(seed)
+                console.log('Generating default nickname:', nickname)
+                userInfo.nickName = nickname
+            }
+
+            storage.saveUserInfo(userInfo)
+        } else {
+            console.log('Loaded existing avatar seed:', userInfo.avatarSeed)
+        }
     },
 
     /**

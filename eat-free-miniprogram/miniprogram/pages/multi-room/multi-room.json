@@ -2,6 +2,7 @@
     "navigationBarTitleText": "饭搭子房间",
     "navigationStyle": "default",
     "usingComponents": {
-        "countdown-ring": "/components/countdown-ring/countdown-ring"
+        "countdown-ring": "/components/countdown-ring/countdown-ring",
+        "UserAvatar": "/components/UserAvatar/UserAvatar"
     }
 }

@@ -21,10 +21,10 @@
             <view class="members-list">
                 <view class="member-item" wx:for="{{members}}" wx:key="openid">
                     <view class="avatar-wrapper">
-                        <image 
+                        <UserAvatar 
                             class="member-avatar" 
-                            src="{{item.avatarUrl || '/images/default-avatar.png'}}"
-                            mode="aspectFill"
+                            src="{{item.avatarUrl}}"
+                            seed="{{item.avatarSeed}}"
                         />
                         <view class="host-indicator" wx:if="{{item.isHost}}">👑</view>
                         <!-- 投票状态指示 -->
@@ -85,8 +85,7 @@
                         size="100"
                     />
                 </view>
-                <view class="voting-title">投票选择</view>
-                <view class="voting-subtitle">选择你想吃的（最多{{voteConfig.maxVotes}}项）</view>
+
                 <!-- 成员投票进度 -->
                 <view class="vote-member-status">
                     <view class="vote-status-item" wx:for="{{members}}" wx:key="openid">
@@ -125,7 +124,7 @@
             
             <scroll-view class="vote-result-list" scroll-y>
                 <view 
-                    class="vote-result-item {{index === 0 ? 'top-one' : ''}}" 
+                    class="vote-result-item {{index === 0 && !hasTie && item.count > 0 ? 'top-one' : ''}}" 
                     wx:for="{{voteResult}}" 
                     wx:key="id"
                 >

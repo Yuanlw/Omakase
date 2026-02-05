@@ -8,9 +8,13 @@
       
       <view class="ios-cell profile-cell" bindtap="onProfileCardTap">
         <!-- 头像 -->
+        <!-- 头像 -->
         <view class="avatar-display">
-          <image wx:if="{{userInfo.avatarUrl}}" class="profile-avatar" src="{{userInfo.avatarUrl}}" mode="aspectFill"></image>
-          <view wx:else class="profile-avatar-placeholder">👤</view>
+          <UserAvatar 
+            class="profile-avatar" 
+            src="{{userInfo.avatarUrl}}" 
+            seed="{{userInfo.avatarSeed}}"
+          />
         </view>
         
         <!-- 昵称区域 -->

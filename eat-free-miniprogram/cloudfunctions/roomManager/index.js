@@ -68,6 +68,7 @@ async function handleCreate(openid, data) {
                 openid: openid,
                 nickname: userInfo?.nickName || '房主',
                 avatarUrl: userInfo?.avatarUrl || '',
+                avatarSeed: userInfo?.avatarSeed || '',
                 isHost: true,
                 joinedAt: now
             }
@@ -126,6 +127,7 @@ async function handleJoin(openid, data) {
         openid: openid,
         nickname: userInfo?.nickName || '饭搭子',
         avatarUrl: userInfo?.avatarUrl || '',
+        avatarSeed: userInfo?.avatarSeed || '',
         isHost: false,
         joinedAt: db.serverDate()
     };
@@ -477,6 +479,7 @@ async function handleRejoin(openid, data) {
             openid: openid,
             nickname: userInfo?.nickName || (isHost ? '房主' : '饭搭子'),
             avatarUrl: userInfo?.avatarUrl || '',
+            avatarSeed: userInfo?.avatarSeed || '',
             isHost: isHost,
             joinedAt: db.serverDate()
         };

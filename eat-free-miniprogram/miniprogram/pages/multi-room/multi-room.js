@@ -389,6 +389,10 @@ Page({
 
             if (remaining <= 0) {
                 this.stopVoteCountdown();
+                // 倒计时结束，触发自动结束投票（只有房主触发，避免重复调用）
+                if (this.data.isHost && this.data.status === 'VOTING') {
+                    this.triggerAutoEndVote();
+                }
             }
         };
 

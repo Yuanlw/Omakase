@@ -860,6 +860,7 @@
   border-radius: 50%;
   border: 1rpx solid rgba(0,0,0,0.05); /* Very subtle border */
   box-sizing: border-box;
+  pointer-events: none; /* 允许点击穿透到 button */
 }
 
 .guide-avatar-placeholder {
@@ -872,6 +873,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
+  pointer-events: none; /* 允许点击穿透到 button */
 }
 
 .guide-avatar-icon {
@@ -879,12 +881,14 @@
   margin-bottom: 10rpx;
   opacity: 0.8;
   filter: grayscale(100%); /* Remove color */
+  pointer-events: none; /* 允许点击穿透到 button */
 }
 
 .guide-avatar-hint {
   font-size: 22rpx;
   color: #8E8E93;
   font-weight: 500;
+  pointer-events: none; /* 允许点击穿透到 button */
 }
 
 /* Input Section */

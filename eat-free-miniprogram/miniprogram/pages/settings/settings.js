@@ -2,6 +2,7 @@
 const storage = require('../../utils/storage')
 const share = require('../../utils/share')
 const listManager = require('../../utils/list-manager')
+const AvatarLib = require('../../utils/avatar-lib')
 
 Page({
     /**
@@ -407,10 +408,26 @@ Page({
         const hasNickname = !!userInfo.nickName
 
         if (hasAvatar && hasNickname) {
-            // 已完整，直接打开昵称编辑弹窗
-            this.setData({
-                showNicknameModal: true,
-                nicknameInput: userInfo.nickName
+            // 已完整，显示操作菜单
+            wx.showActionSheet({
+                itemList: ['更换头像 (随机)', '更换头像 (微信)', '修改昵称'],
+                success: (res) => {
+                    if (res.tapIndex === 0) {
+                        this.onRandomizeAvatar()
+                    } else if (res.tapIndex === 1) {
+                        // 重新打开引导弹窗以使用微信头像
+                        this.setData({
+                            showProfileGuide: true,
+                            guideAvatarUrl: userInfo.avatarUrl || '',
+                            guideNickname: userInfo.nickName || ''
+                        })
+                    } else if (res.tapIndex === 2) {
+                        this.setData({
+                            showNicknameModal: true,
+                            nicknameInput: userInfo.nickName
+                        })
+                    }
+                }
             })
         } else {
             // 未完整，打开引导弹窗
@@ -420,6 +437,30 @@ Page({
                 guideNickname: userInfo.nickName || ''
             })
         }
+    },
+
+    /**
+     * 随机生成头像
+     */
+    onRandomizeAvatar: function () {
+        const seed = AvatarLib.generateSeed()
+        const userInfo = { ...this.data.userInfo, avatarSeed: seed }
+        // If user explicitly randomizes, we might want to clear avatarUrl to show the generated one?
+        // Yes, if avatarUrl exists, it takes precedence in UserAvatar component.
+        // So we should clear avatarUrl if the user wants to use the generated one.
+        // But maybe we should ask? Or just clear it.
+        // Let's clear avatarUrl so the generated, randomized avatar shows up.
+        // But wait, if they have a real avatar, maybe they just want to change the seed for fallback?
+        // Usually "Randomize" implies "I want to use a random generated avatar".
+        userInfo.avatarUrl = ''
+
+        // 同时更新昵称（增加趣味性）
+        const newNickname = AvatarLib.getNickname(seed)
+        userInfo.nickName = newNickname
+
+        this.setData({ userInfo: userInfo })
+        storage.saveUserInfo(userInfo)
+        wx.showToast({ title: '已更新头像', icon: 'none' })
     },
 
     /**

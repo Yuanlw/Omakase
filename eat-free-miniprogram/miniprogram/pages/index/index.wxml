@@ -5,7 +5,7 @@
       <text class="app-title">Omakase</text>
       <!-- 饭搭子入口 -->
       <view class="nav-multi-btn" bindtap="onEnterMultiMode">
-        <text class="nav-multi-icon">👥</text>
+        <view class="nav-multi-icon"></view>
       </view>
     </view>
   </view>
