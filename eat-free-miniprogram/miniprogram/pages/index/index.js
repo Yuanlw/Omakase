@@ -61,7 +61,20 @@ Page({
         menuButtonHeight: 32,
         menuButtonTop: 26,
         showDropdown: false, // 三点菜单下拉状态
-        showActions: false // 底部功能按钮展开状态
+        showActions: false, // 底部功能按钮展开状态
+
+        // v2.0 场景模式
+        scenarioMode: null, // 'home' | 'office' | 'economy' | null
+
+        // v2.0 菜单分组
+        customLists: [],
+        presetLists: [],
+        dragIndex: -1, // 拖拽中的项索引
+
+        // v2.0 春节特别版
+        springFestivalMenu: null, // 春节特别菜单
+        showCityPicker: false, // 城市选择弹窗
+        selectedCity: '' // 已选择的城市
     },
 
     onLoad: function () {
@@ -145,14 +158,39 @@ Page({
 
         // 引入公共 Tag 映射
         const { TAG_DISPLAY_NAMES } = require('../../utils/constants');
+        const { isPresetList, getSpringFestivalSpecialMenu, isSpringFestivalMenu } = require('../../data/preset-lists');
+
+        // 分离自定义菜单和预设菜单
+        const customLists = lists.filter(l => !isPresetList(l.id) && !isSpringFestivalMenu(l.id));
+        const presetLists = lists.filter(l => isPresetList(l.id) && !isSpringFestivalMenu(l.id));
+
+        // 获取春节特别版菜单（仅在春节期间显示）
+        const springFestivalMenu = getSpringFestivalSpecialMenu();
+
+        // 春节期间：如果春节菜单已配置城市，且当前不是春节菜单，自动切换
+        let finalCurrentList = currentList;
+        if (springFestivalMenu && springFestivalMenu.cityName && !springFestivalMenu.needsCity) {
+            // 检查当前是否已经选择了春节菜单
+            const isCurrentSpringFestival = currentList && currentList.id === springFestivalMenu.id;
+            if (!isCurrentSpringFestival) {
+                // 自动切换到春节菜单
+                console.log('[Index] Spring Festival period, auto-selecting festival menu');
+                storage.saveCurrentListId(springFestivalMenu.id);
+                finalCurrentList = springFestivalMenu;
+            }
+        }
 
         this.setData({
             allLists: lists,
-            currentList: currentList,
-            hasItems: currentList && currentList.items && currentList.items.filter(i => i.enabled).length > 0,
+            customLists: customLists,
+            presetLists: presetLists,
+            springFestivalMenu: springFestivalMenu, // 春节特别版菜单
+            currentList: finalCurrentList,
+            hasItems: finalCurrentList && finalCurrentList.items && finalCurrentList.items.filter(i => i.enabled).length > 0,
             availableTags: availableTags,
             tagDisplayNames: TAG_DISPLAY_NAMES,
-            selectedTags: []  // 切换清单时重置筛选
+            selectedTags: [],  // 切换清单时重置筛选
+            scenarioMode: storage.getSettings().scenarioMode || null // v2.0: 加载场景模式
         })
 
         // Trigger AI Prefetch if enabled
@@ -467,6 +505,19 @@ Page({
     },
 
     /**
+     * v2.0: 切换场景模式
+     */
+    onToggleScenarioMode: function (e) {
+        const mode = e.currentTarget.dataset.mode || null;
+
+        // 如果点击已选中的模式，则取消选择（切回随机）
+        const newMode = (mode === this.data.scenarioMode) ? null : mode;
+
+        this.setData({ scenarioMode: newMode });
+        storage.updateSetting('scenarioMode', newMode);
+    },
+
+    /**
      * 开始监听加速度计（摇一摇）
      */
     startAccelListen: function () {
@@ -619,8 +670,201 @@ Page({
         })
     },
 
+    // ========== v2.0 菜单拖拽排序 ==========
+
+    /**
+     * 开始拖拽
+     */
+    onStartDrag: function (e) {
+        const index = e.currentTarget.dataset.index;
+        this.setData({ dragIndex: index });
+        wx.vibrateShort({ type: 'light' }); // 触感反馈
+    },
+
+    /**
+     * 拖拽移动（简化版：基于上下方向判断）
+     */
+    onDragMove: function (e) {
+        // 简化实现：在 touchend 时处理位置交换
+    },
+
+    /**
+     * 结束拖拽 - 弹出操作菜单
+     */
+    onDragEnd: function (e) {
+        const dragIndex = this.data.dragIndex;
+        if (dragIndex < 0) return;
+
+        const customLists = this.data.customLists;
+        if (customLists.length <= 1) {
+            this.setData({ dragIndex: -1 });
+            return;
+        }
+
+        // 弹出操作菜单让用户选择移动方向
+        const itemName = customLists[dragIndex].name;
+        const actions = [];
+        if (dragIndex > 0) actions.push('上移');
+        if (dragIndex < customLists.length - 1) actions.push('下移');
+        actions.push('置顶');
+
+        wx.showActionSheet({
+            itemList: actions,
+            success: (res) => {
+                const action = actions[res.tapIndex];
+                this._reorderList(dragIndex, action);
+            },
+            complete: () => {
+                this.setData({ dragIndex: -1 });
+            }
+        });
+    },
+
+    /**
+     * 执行列表重排序
+     */
+    _reorderList: function (fromIndex, action) {
+        const { isPresetList } = require('../../data/preset-lists');
+        let lists = [...this.data.allLists];
+
+        // 找到自定义列表在 allLists 中的实际索引
+        const customLists = lists.filter(l => !isPresetList(l.id));
+        const presetLists = lists.filter(l => isPresetList(l.id));
+
+        const item = customLists[fromIndex];
+        customLists.splice(fromIndex, 1);
+
+        let toIndex = fromIndex;
+        if (action === '上移') {
+            toIndex = fromIndex - 1;
+        } else if (action === '下移') {
+            toIndex = fromIndex + 1;
+        } else if (action === '置顶') {
+            toIndex = 0;
+        }
+
+        customLists.splice(toIndex, 0, item);
+
+        // 重新合并：自定义在前，预设在后
+        const newLists = [...customLists, ...presetLists];
+
+        // 保存并更新
+        storage.saveLists(newLists);
+        this.setData({
+            allLists: newLists,
+            customLists: customLists,
+            presetLists: presetLists
+        });
+    },
+
     stopPropagation: function () {
         // 阻止冒泡
+    },
+
+    // ========== 春节特别版菜单 ==========
+
+    /**
+     * 选择春节特别版菜单
+     */
+    onSelectSpringFestivalMenu: function () {
+        const menu = this.data.springFestivalMenu;
+        if (!menu) return;
+
+        // 如果需要选择城市，打开城市选择弹窗
+        if (menu.needsCity) {
+            this.setData({
+                showCityPicker: true,
+                showListPicker: false
+            });
+            return;
+        }
+
+        // 已有城市数据，直接使用菜单
+        this.useSpringFestivalMenu(menu);
+    },
+
+    /**
+     * 使用春节特别版菜单
+     */
+    useSpringFestivalMenu: function (menu) {
+        // 设置为当前菜单
+        this.setData({
+            currentList: menu,
+            hasItems: menu.items && menu.items.filter(i => i.enabled !== false).length > 0,
+            showListPicker: false
+        });
+
+        // 保存选择
+        try {
+            wx.setStorageSync('currentListId', menu.id);
+        } catch (e) {
+            console.error('[Index] Save current list failed:', e);
+        }
+
+        wx.showToast({
+            title: menu.cityName ? `已切换到${menu.cityName}年味` : '已切换到家乡年味',
+            icon: 'none'
+        });
+    },
+
+    /**
+     * 点击城市标签，修改城市
+     */
+    onChangeCityTap: function () {
+        this.setData({
+            showCityPicker: true,
+            showListPicker: false
+        });
+    },
+
+    /**
+     * 关闭城市选择弹窗
+     */
+    onCloseCityPicker: function () {
+        this.setData({ showCityPicker: false });
+    },
+
+    /**
+     * 城市选择成功回调
+     */
+    onCityInputSuccess: function (e) {
+        const { data, fromCache } = e.detail;
+        console.log('[Index] City input success:', data);
+
+        // 刷新春节菜单数据
+        this.initData();
+
+        // 获取更新后的春节菜单
+        const { getSpringFestivalSpecialMenu } = require('../../data/preset-lists');
+        const updatedMenu = getSpringFestivalSpecialMenu();
+
+        if (updatedMenu) {
+            this.useSpringFestivalMenu(updatedMenu);
+        }
+
+        // 关闭弹窗
+        this.setData({
+            showCityPicker: false,
+            selectedCity: data.cityName
+        });
+
+        if (!fromCache) {
+            wx.showToast({
+                title: `已获取${data.cityName}美食`,
+                icon: 'success'
+            });
+        }
+    },
+
+    /**
+     * 城市选择失败回调
+     */
+    onCityInputError: function (e) {
+        console.error('[Index] City input error:', e.detail);
+        wx.showToast({
+            title: e.detail.error || '获取失败，请重试',
+            icon: 'none'
+        });
     },
 
     /**

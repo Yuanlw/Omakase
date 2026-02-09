@@ -55,7 +55,9 @@ page {
 /* === 滚动区域 === */
 .content-scroll {
   flex: 1;
-  height: 1px;
+  /* 移除 height: 1px，改用更兼容的方式 */
+  height: 100%;
+  overflow: hidden;
 }
 
 .content-wrapper {

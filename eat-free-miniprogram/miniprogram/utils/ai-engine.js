@@ -59,6 +59,10 @@ class AIEngine {
                     console.warn('[AIEngine] No ranked_items in response, falling back to empty queue');
                     this.rankedQueue = [];
                 }
+            } else if (res.result && res.result.silent) {
+                // 静默降级：限额超限，不显示错误，静默使用基础引擎
+                console.log('[AIEngine] Quota exceeded, silently falling back to BaseEngine');
+                this.rankedQueue = [];
             } else {
                 console.warn('[AIEngine] Cloud returned error or invalid data:', res.result);
             }

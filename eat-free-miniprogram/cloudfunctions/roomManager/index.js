@@ -90,14 +90,17 @@ async function handleCreate(openid, data) {
 
 /**
  * 加入房间
+ * 允许在多种房间状态下加入，只要房间未关闭
  */
 async function handleJoin(openid, data) {
     const { code, userInfo } = data;
 
-    // 1. 查找房间
+    // 1. 查找房间 - 扩展允许加入的状态列表
+    // 允许在以下状态加入：等待中、菜单已同步、投票中、投票结果、准备摇奖、摇奖中、已出结果、已确认
+    // 只排除 CLOSED（已结束）和 IDLE（房间空闲/房主离开）状态
     const roomRes = await roomsCollection.where({
         code: code,
-        status: _.in(['WAITING', 'MENU_SYNCED'])
+        status: _.in(['WAITING', 'MENU_SYNCED', 'VOTING', 'VOTE_RESULT', 'READY_TO_ROLL', 'ROLLING', 'RESULT', 'CONFIRMED'])
     }).get();
 
     if (roomRes.data.length === 0) {
@@ -138,12 +141,16 @@ async function handleJoin(openid, data) {
         updated_at: db.serverDate()
     };
 
-    // 如果当前是 READY_TO_ROLL 状态，需要特殊处理
+    // 特殊状态处理
     if (room.status === 'READY_TO_ROLL') {
-        // 1. 将新成员加入 rollReady 列表（初始为未准备）
+        // 准备摇奖状态：将新成员加入 rollReady 列表（初始为未准备）
         updateData[`rollReady.${openid}`] = false;
-        // 2. 重置倒计时（给新人准备时间）
+        // 重置倒计时（给新人准备时间）
         updateData['rollConfig.startTime'] = Date.now();
+    } else if (room.status === 'VOTING') {
+        // 投票状态：给新成员一个空的投票记录，避免影响全员投票判断
+        // 注：新成员需要自己投票，这里只做初始化
+        updateData[`votes.${openid}`] = [];
     }
 
     await roomsCollection.doc(room._id).update({ data: updateData });
@@ -169,13 +176,14 @@ async function handleSyncMenu(openid, data) {
         return { success: false, error: 'NOT_HOST', message: '只有房主可以同步菜单' };
     }
 
-    // 2. 更新菜单
+    // 2. 更新菜单（包含 groups 用于分组展示）
     await roomsCollection.doc(roomId).update({
         data: {
             menu: {
                 title: menuData.name || '今日菜单',
                 name: menuData.name || '今日菜单',  // 保留原始 name 作为备份
-                items: menuData.items || []
+                items: menuData.items || [],
+                groups: menuData.groups || null  // 分组结构（春节特别版菜单）
             },
             status: 'MENU_SYNCED',
             updated_at: db.serverDate()
@@ -301,12 +309,17 @@ async function handleConfirmResult(openid, data) {
 /**
  * 离开房间
  * 注意：房主离开后房间会保留，可以通过房间码重新进入
+ * 非房主离开后会被记录到 memberHistory 中，以便在大厅显示历史参与的房间
  */
 async function handleLeave(openid, data) {
     const { roomId } = data;
+    console.log('[handleLeave] User leaving:', { openid, roomId });
 
     const roomRes = await roomsCollection.doc(roomId).get();
     const room = roomRes.data;
+
+    // 查找离开的成员信息
+    const leavingMember = room.members.find(m => m.openid === openid);
 
     // 将用户从成员列表移除
     const updatedMembers = room.members.filter(m => m.openid !== openid);
@@ -317,12 +330,26 @@ async function handleLeave(openid, data) {
         updated_at: db.serverDate()
     };
 
+    // 非房主离开时，记录到 memberHistory 中（用于大厅显示历史房间）
+    // 房主不需要记录，因为房主可以通过 getMyRooms 查询自己创建的房间
+    if (room.host_openid !== openid && leavingMember) {
+        const historyEntry = {
+            openid: openid,
+            nickname: leavingMember.nickname || '饭搭子',
+            avatarSeed: leavingMember.avatarSeed || '',
+            leftAt: db.serverDate()
+        };
+        updateData.memberHistory = _.push(historyEntry);
+    }
+
     // 如果房主离开，房间进入"暂停"状态，但不解散
     if (room.host_openid === openid) {
         updateData.status = 'IDLE'; // 房间空置状态，可以重新进入
     }
 
     await roomsCollection.doc(roomId).update({ data: updateData });
+
+    console.log('[handleLeave] Updated members count:', updatedMembers.length);
 
     return {
         success: true,
@@ -355,6 +382,46 @@ async function handleGetMyRooms(openid, data) {
         };
     } catch (e) {
         console.error('[roomManager] getMyRooms error:', e);
+        return { success: false, error: 'QUERY_ERROR', message: e.message };
+    }
+}
+
+/**
+ * 获取用户参与的房间列表 (非房主)
+ * 包括当前在房间中的 + 曾经参与过但已离开的（memberHistory）
+ */
+async function handleGetJoinedRooms(openid, data) {
+    try {
+        // 查询包含该用户的房间（当前在 members 中 OR 曾经在 memberHistory 中）
+        const res = await roomsCollection.where(_.and([
+            _.or([
+                { 'members.openid': openid },
+                { 'memberHistory.openid': openid }
+            ]),
+            { host_openid: _.neq(openid) },
+            { status: _.neq('CLOSED') }
+        ])).orderBy('updated_at', 'desc').limit(20).get();
+
+        return {
+            success: true,
+            rooms: res.data.map(room => {
+                // 判断用户当前是否在房间中（活跃状态）
+                const isActive = room.members?.some(m => m.openid === openid) || false;
+                return {
+                    roomId: room._id,
+                    code: room.code,
+                    status: room.status,
+                    roomName: room.roomName || '饭搭子房间',
+                    menuTitle: room.menu?.title || room.menu?.name || '未命名',
+                    memberCount: room.members?.length || 0,
+                    hostNickname: room.members?.find(m => m.isHost)?.nickname || '房主',
+                    updatedAt: room.updated_at,
+                    isActive: isActive  // true: 当前在房间中, false: 已离开但可重新加入
+                };
+            })
+        };
+    } catch (e) {
+        console.error('[roomManager] getJoinedRooms error:', e);
         return { success: false, error: 'QUERY_ERROR', message: e.message };
     }
 }
@@ -444,6 +511,7 @@ async function handleRenameRoom(openid, data) {
  * 重新进入房间（用于房主或成员重新加入）
  * 如果用户不在成员列表中，自动加入
  * 如果是房主重新进入，恢复房间状态
+ * 如果用户曾离开过（在 memberHistory 中），会将其从历史记录移除
  */
 async function handleRejoin(openid, data) {
     const { roomId, userInfo } = data;
@@ -488,6 +556,15 @@ async function handleRejoin(openid, data) {
             members: _.push(newMember),
             updated_at: db.serverDate()
         };
+
+        // 如果用户曾在 memberHistory 中，移除历史记录（避免膨胀）
+        const memberHistory = room.memberHistory || [];
+        const wasInHistory = memberHistory.some(m => m.openid === openid);
+        if (wasInHistory) {
+            // 过滤掉该用户的历史记录
+            const newHistory = memberHistory.filter(m => m.openid !== openid);
+            updateData.memberHistory = newHistory;
+        }
 
         // 如果是房主重新进入且房间处于 IDLE 状态，恢复为之前的可用状态
         if (isHost && room.status === 'IDLE') {
@@ -1038,11 +1115,13 @@ exports.main = async (event, context) => {
             case 'confirmResult':
                 return await handleConfirmResult(openid, data || {});
             case 'leave':
-                return await handleLeave(openid, data || {});
-            case 'getRoom':
-                return await handleGetRoom(openid, data || {});
+                return handleLeave(openid, data);
             case 'getMyRooms':
-                return await handleGetMyRooms(openid, data || {});
+                return handleGetMyRooms(openid, data);
+            case 'getJoinedRooms':
+                return handleGetJoinedRooms(openid, data);
+            case 'getRoom':
+                return handleGetRoom(openid, data || {});
             case 'deleteRoom':
                 return await handleDeleteRoom(openid, data || {});
             case 'renameRoom':

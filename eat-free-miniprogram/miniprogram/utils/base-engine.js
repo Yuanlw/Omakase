@@ -26,7 +26,13 @@ class BaseEngine {
         'dinner': ['dinner', 'evening']
     };
 
-    calculateWeights(items) {
+    /**
+     * 计算动态权重
+     * @param {Array} items - 原始候选项列表
+     * @param {string} scenarioMode - 可选，场景模式 ('home' | 'office' | 'economy')
+     * @returns {Array} 带有动态 weight 的新列表
+     */
+    calculateWeights(items, scenarioMode = null) {
         if (!items || !Array.isArray(items) || items.length === 0) return [];
 
         // 1. 获取上下文数据
@@ -38,6 +44,13 @@ class BaseEngine {
             timeSlot = contextManager.getCurrentTimeSlot(); // e.g. 'lunch'
             recentIds = historyManager.getRecentItemIds(3); // 最近3天吃过的
             recentRejectedIds = this._getRecentRejectedIds(7); // 最近7天被拒绝的
+
+            // 如果没有传入 scenarioMode，尝试从设置中获取
+            if (!scenarioMode) {
+                const storage = require('./storage');
+                const settings = storage.getSettings();
+                scenarioMode = settings.scenarioMode || null;
+            }
         } catch (e) {
             console.error('BaseEngine: failed to get context', e);
         }
@@ -94,9 +107,73 @@ class BaseEngine {
                 // console.log(`[BaseEngine] Penalized ${newItem.name} (Recently Rejected)`);
             }
 
+            // ===========================
+            // Rule 4: 场景模式 (Scenario Mode) - v2.0
+            // ===========================
+            if (weight > 0 && scenarioMode) {
+                weight = this._applyScenarioMode(newItem, weight, scenarioMode);
+            }
+
             newItem.weight = weight;
             return newItem;
         });
+    }
+
+    /**
+     * 应用场景模式的权重调整
+     * @param {Object} item - 菜品项（需要从 menu-metadata 查询属性）
+     * @param {number} weight - 当前权重
+     * @param {string} mode - 场景模式 ID ('home' | 'office' | 'economy')
+     * @returns {number} 调整后的权重
+     */
+    _applyScenarioMode(item, weight, mode) {
+        // 延迟加载 menu-metadata 避免循环依赖
+        let metadata = null;
+        try {
+            const { getMetadataByName } = require('../data/menu-metadata');
+            metadata = getMetadataByName(item.name);
+        } catch (e) {
+            // 如果获取不到元数据，不做调整
+            return weight;
+        }
+
+        if (!metadata) {
+            return weight; // 自定义菜品无元数据，不调整
+        }
+
+        const { SCENARIO_MODES } = require('./constants');
+        const modeConfig = SCENARIO_MODES[mode];
+        if (!modeConfig) {
+            return weight;
+        }
+
+        // 办公室模式：降权有气味和汤汁多的
+        if (mode === 'office') {
+            if (metadata.risk) {
+                if (metadata.risk.smell) {
+                    weight = weight * 0.3; // 有气味，大幅降权
+                    // console.log(`[BaseEngine] Office mode: penalized ${item.name} (smell)`);
+                }
+                if (metadata.risk.messy) {
+                    weight = weight * 0.5; // 容易脏，降权
+                    // console.log(`[BaseEngine] Office mode: penalized ${item.name} (messy)`);
+                }
+            }
+        }
+
+        // 省钱模式：根据价格档位调整
+        if (mode === 'economy') {
+            if (metadata.priceLevel === 1) {
+                weight = weight * 1.5; // 便宜的提权
+            } else if (metadata.priceLevel === 3) {
+                weight = weight * 0.3; // 贵的降权
+            }
+        }
+
+        // 宅家模式：不做任何限制（默认行为）
+        // if (mode === 'home') { /* no adjustment */ }
+
+        return weight;
     }
     /**
      * 获取最近被用户拒绝的选项ID（私有辅助方法）

@@ -660,3 +660,69 @@
     font-size: 20rpx;
     margin: 0 4rpx;
 }
+
+/* Joined Room Indicator (Left Border) */
+.joined-indicator {
+    position: absolute;
+    left: 0;
+    top: 32rpx;
+    bottom: 32rpx;
+    width: 8rpx;
+    background: #007AFF;
+    border-radius: 0 8rpx 8rpx 0;
+}
+
+/* Host Tag Style */
+.host-tag {
+    display: flex;
+    align-items: center;
+    gap: 4rpx;
+    background: #FFFAE8;
+    padding: 4rpx 12rpx;
+    border-radius: 20rpx;
+    border: 1rpx solid rgba(255, 179, 0, 0.2);
+}
+
+.host-tag-icon {
+    font-size: 20rpx;
+}
+
+.host-tag-text {
+    font-size: 22rpx;
+    color: #FF9500;
+    font-weight: 500;
+}
+
+/* ===== 已离开房间样式 ===== */
+/* 已离开房间的整体样式 */
+.ios-cell.inactive-room {
+    opacity: 0.7;
+}
+
+/* 已离开房间的左侧装饰条 - 灰色 */
+.joined-indicator.inactive {
+    background: #C7C7CC;
+}
+
+/* 已离开标签 */
+.left-tag {
+    display: flex;
+    align-items: center;
+    background: #F2F2F7;
+    padding: 4rpx 12rpx;
+    border-radius: 20rpx;
+    margin-left: 12rpx;
+}
+
+.left-tag text {
+    font-size: 20rpx;
+    color: #8E8E93;
+    font-weight: 500;
+}
+
+/* 重新加入提示 */
+.rejoin-hint {
+    font-size: 24rpx;
+    color: #007AFF;
+    font-weight: 500;
+}

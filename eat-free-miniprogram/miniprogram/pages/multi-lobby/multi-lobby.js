@@ -3,7 +3,9 @@ const listManager = require('../../utils/list-manager');
 const storage = require('../../utils/storage');
 
 // 本地缓存 key
+// 本地缓存 key
 const MY_ROOMS_CACHE_KEY = 'eat-free:myRoomsCache';
+const JOINED_ROOMS_CACHE_KEY = 'eat-free:joinedRoomsCache';
 
 Page({
     data: {
@@ -13,7 +15,9 @@ Page({
         showMenuPicker: false,
         showJoinModal: false, // 加入房间弹窗
         myLists: [],
+        myLists: [],
         myRooms: [], // 我创建的房间列表
+        joinedRooms: [], // 我参与的房间
         selectedListId: null,
         pickerIndex: 0, // 滚轮选择器索引
         isLoading: false,
@@ -25,24 +29,45 @@ Page({
         newRoomName: ''
     },
 
-    onLoad() {
+    onLoad(options) {
         this.loadMyLists();
         // 首次进入：快速加载缓存 + 后台刷新
         this.loadMyRoomsWithCache();
+
+        // 检查是否从分享链接进入，自动加入房间
+        if (options && options.joinCode) {
+            const joinCode = options.joinCode;
+            console.log('[Lobby] Auto-joining room with code:', joinCode);
+            // 延迟执行，确保页面初始化完成
+            setTimeout(() => {
+                this.setData({ roomCode: joinCode });
+                this.handleJoinRoom();
+            }, 300);
+        }
     },
 
     onShow() {
         this.loadMyLists();
         // onShow 只做静默刷新，不阻塞 UI
-        this.refreshMyRooms();
+        this.refreshAllRooms();
     },
 
     /**
-     * 加载用户的菜单列表
+     * 加载用户的菜单列表（包含春节特别菜单）
      */
     loadMyLists() {
         const lists = listManager.getAllLists();
-        this.setData({ myLists: lists });
+
+        // 添加春节特别菜单（如果在春节期间且用户有选择城市）
+        const { getSpringFestivalSpecialMenu } = require('../../data/preset-lists');
+        const springFestivalMenu = getSpringFestivalSpecialMenu();
+
+        // 如果有春节菜单且已经有城市数据（不需要选择城市），放在列表最前面
+        if (springFestivalMenu && !springFestivalMenu.needsCity) {
+            this.setData({ myLists: [springFestivalMenu, ...lists] });
+        } else {
+            this.setData({ myLists: lists });
+        }
     },
 
     /**
@@ -56,28 +81,50 @@ Page({
                 this.setData({ myRooms: cached });
                 console.log('[Lobby] Rooms loaded from cache:', cached.length);
             }
+
+            const joinedCached = wx.getStorageSync(JOINED_ROOMS_CACHE_KEY);
+            if (joinedCached && joinedCached.length > 0) {
+                this.setData({ joinedRooms: joinedCached });
+            }
         } catch (e) {
             console.warn('[Lobby] Read cache failed:', e);
         }
 
         // 2. 后台静默刷新最新数据
-        this.refreshMyRooms();
+        // 2. 后台静默刷新最新数据
+        this.refreshAllRooms();
     },
 
     /**
-     * 静默刷新房间列表（不阻塞 UI）
+     * 加载所有房间数据（我创建的 + 我参与的）
      */
-    async refreshMyRooms() {
-        // 如果已经在刷新，防止重复请求
+    async refreshAllRooms() {
         if (this._isRefreshing) return;
         this._isRefreshing = true;
 
-        // 只有在没有缓存数据时才显示加载状态
-        const showLoading = this.data.myRooms.length === 0;
+        const showLoading = this.data.myRooms.length === 0 && this.data.joinedRooms.length === 0;
         if (showLoading) {
             this.setData({ isLoadingRooms: true });
         }
 
+        try {
+            // 并行请求
+            await Promise.all([
+                this.refreshMyRooms(),
+                this.refreshJoinedRooms()
+            ]);
+        } catch (err) {
+            console.error('[Lobby] Refresh all rooms error:', err);
+        } finally {
+            this.setData({ isLoadingRooms: false });
+            this._isRefreshing = false;
+        }
+    },
+
+    /**
+     * 刷新我创建的房间（内部调用）
+     */
+    async refreshMyRooms() {
         try {
             const res = await wx.cloud.callFunction({
                 name: 'roomManager',
@@ -86,20 +133,31 @@ Page({
 
             if (res.result?.success) {
                 const rooms = res.result.rooms || [];
-                this.setData({ myRooms: rooms, isLoadingRooms: false });
-
-                // 更新缓存
-                try {
-                    wx.setStorageSync(MY_ROOMS_CACHE_KEY, rooms);
-                } catch (e) {
-                    console.warn('[Lobby] Save cache failed:', e);
-                }
+                this.setData({ myRooms: rooms });
+                wx.setStorageSync(MY_ROOMS_CACHE_KEY, rooms);
             }
         } catch (err) {
-            console.error('[Lobby] Refresh rooms error:', err);
-            this.setData({ isLoadingRooms: false });
-        } finally {
-            this._isRefreshing = false;
+            console.error('[Lobby] Refresh my rooms error:', err);
+        }
+    },
+
+    /**
+     * 刷新我参与的房间
+     */
+    async refreshJoinedRooms() {
+        try {
+            const res = await wx.cloud.callFunction({
+                name: 'roomManager',
+                data: { action: 'getJoinedRooms', data: {} }
+            });
+
+            if (res.result?.success) {
+                const rooms = res.result.rooms || [];
+                this.setData({ joinedRooms: rooms });
+                wx.setStorageSync(JOINED_ROOMS_CACHE_KEY, rooms);
+            }
+        } catch (err) {
+            console.error('[Lobby] Refresh joined rooms error:', err);
         }
     },
 
@@ -109,7 +167,7 @@ Page({
     async forceRefreshMyRooms() {
         this._isRefreshing = false; // 重置标志
         this.setData({ isLoadingRooms: true });
-        await this.refreshMyRooms();
+        await this.refreshAllRooms();
     },
 
     /**

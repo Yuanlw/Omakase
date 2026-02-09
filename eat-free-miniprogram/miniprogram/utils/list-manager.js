@@ -4,7 +4,8 @@
  */
 
 const storage = require('./storage')
-const { getPresetLists } = require('../data/preset-lists')
+const { getPresetLists, isLegacyPresetList, isPresetList } = require('../data/preset-lists')
+const { DATA_VERSION } = require('./constants')
 
 /**
  * 生成唯一ID
@@ -16,11 +17,76 @@ function generateId(prefix = 'id') {
 }
 
 /**
+ * 检查并执行数据迁移
+ * 将旧版预设菜单替换为新版场景菜单，保留用户自定义菜单
+ * @returns {boolean} 是否执行了迁移
+ */
+function checkAndMigrate() {
+    const settings = storage.getSettings()
+
+    // 检查版本号，如果已是最新版则不需要迁移
+    if (settings.dataVersion === DATA_VERSION) {
+        return false
+    }
+
+    console.log('[ListManager] Data migration needed: v1 -> v2')
+
+    let lists = storage.getLists()
+    if (!lists || lists.length === 0) {
+        // 没有数据，不需要迁移
+        storage.updateSetting('dataVersion', DATA_VERSION)
+        return false
+    }
+
+    // 分离：旧版预设 vs 用户自定义
+    const customLists = lists.filter(list => {
+        // 用户自定义：type !== 'preset' 或 非旧版/新版预设ID
+        if (list.type !== 'preset') return true
+        if (isLegacyPresetList(list.id)) return false // 旧版预设，需要移除
+        if (isPresetList(list.id)) return false // 新版预设（理论上不应该存在），也移除
+        return true // 其他情况保留
+    })
+
+    console.log(`[ListManager] Found ${customLists.length} custom lists to preserve`)
+
+    // 获取新版预设菜单
+    const newPresets = getPresetLists().map(list => ({
+        ...list,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+    }))
+
+    // 合并：用户自定义 + 新预设（自定义在前，更易找到）
+    const migratedLists = [...customLists, ...newPresets]
+
+    // 保存迁移后的数据
+    storage.saveLists(migratedLists)
+
+    // 检查当前选中的清单是否还存在
+    const currentListId = storage.getCurrentListId()
+    const currentListStillExists = migratedLists.some(l => l.id === currentListId)
+    if (!currentListStillExists && migratedLists.length > 0) {
+        storage.saveCurrentListId(migratedLists[0].id)
+        console.log('[ListManager] Reset current list to:', migratedLists[0].name)
+    }
+
+    // 更新版本号
+    storage.updateSetting('dataVersion', DATA_VERSION)
+
+    console.log('[ListManager] Migration complete! Total lists:', migratedLists.length)
+    return true
+}
+
+/**
  * 初始化清单数据
  * 如果本地没有数据，则加载预设清单
+ * 如果有旧版数据，则执行迁移
  * @returns {Array} 清单列表
  */
 function initLists() {
+    // 先检查是否需要迁移
+    checkAndMigrate()
+
     let lists = storage.getLists()
 
     // 如果本地没有数据，加载预设清单
@@ -36,6 +102,9 @@ function initLists() {
         if (lists.length > 0) {
             storage.saveCurrentListId(lists[0].id)
         }
+
+        // 标记为最新版本
+        storage.updateSetting('dataVersion', DATA_VERSION)
     }
 
     return lists

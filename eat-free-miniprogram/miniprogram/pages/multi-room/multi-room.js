@@ -105,6 +105,23 @@ Page({
         if (this.rollCountdownTimer) {
             clearInterval(this.rollCountdownTimer);
         }
+
+        // 自动离开房间（确保状态同步给其他成员）
+        // 注意：这里不等待结果，因为 onUnload 需要快速返回
+        if (this.data.roomId) {
+            console.log('[Room] Auto-leaving room on unload');
+            wx.cloud.callFunction({
+                name: 'roomManager',
+                data: {
+                    action: 'leave',
+                    data: { roomId: this.data.roomId }
+                }
+            }).then(res => {
+                console.log('[Room] Auto-leave result:', res.result);
+            }).catch(err => {
+                console.error('[Room] Auto-leave error:', err);
+            });
+        }
     },
 
     /**
@@ -183,6 +200,10 @@ Page({
             });
         }
 
+        // 计算准备摇奖状态（确保每次都同步最新数据，修复房主看不到其他成员准备状态的问题）
+        const rollReady = room.rollReady || {};
+        const isReady = rollReady[currentOpenId] === true;
+
         // 更新基础数据（包括 isHost 的动态更新）
         this.setData({
             isHost: isHost,  // 动态更新房主状态
@@ -193,35 +214,37 @@ Page({
             voteConfig: room.voteConfig || { maxVotes: 3, timeLimit: 60 },
             voteResult: room.voteResult || [],
             hasTie: this.checkHasTie(room.voteResult || []),
-            hasVoted: hasVoted
+            hasVoted: hasVoted,
+            rollReady: rollReady,  // 始终同步准备状态
+            isReady: isReady       // 始终同步当前用户的准备状态
         });
 
         // 状态变化处理
         if (newStatus === 'VOTING') {
-            // 投票阶段：始终同步服务端的投票数据
-            // 这样可以确保无论从什么状态进入 VOTING，本地状态都能正确同步
-            const serverVotes = room.votes && room.votes[currentOpenId];
-
-            if (serverVotes && Array.isArray(serverVotes) && serverVotes.length > 0) {
-                // 用户之前已投票（有效数据），恢复状态
-                this.setData({
-                    myVotes: serverVotes,
-                    voteResult: []  // 清空旧的投票结果
-                });
-            } else {
-                // 服务端投票为空，强制清空所有本地投票状态
-                // 注意：必须同时清空 myVotes 和 hasVoted，避免新一轮投票时状态残留
-                this.setData({
-                    myVotes: [],
-                    voteResult: [],  // 清空旧的投票结果
-                    hasVoted: {}     // 强制清空投票状态，确保新一轮正确重置
-                });
-            }
-
-            // 仅在首次进入投票阶段时启动倒计时
+            // 仅在首次进入投票阶段时同步/初始化投票数据
+            // 关键修复：如果已经在 VOTING 状态，不要覆盖用户正在选择的 myVotes
+            // 这样可以避免其他用户提交投票时，当前用户已选的菜品被清空
             if (prevStatus !== 'VOTING') {
+                // 首次进入投票状态，启动倒计时
                 this.startVoteCountdown(room.voteConfig);
+
+                // 检查服务端是否有之前的投票数据（比如重新进入房间）
+                const serverVotes = room.votes && room.votes[currentOpenId];
+                if (serverVotes && Array.isArray(serverVotes) && serverVotes.length > 0) {
+                    // 恢复之前的投票选择
+                    this.setData({
+                        myVotes: serverVotes,
+                        voteResult: []
+                    });
+                } else {
+                    // 新一轮投票，初始化为空
+                    this.setData({
+                        myVotes: [],
+                        voteResult: []
+                    });
+                }
             }
+            // 如果已经在 VOTING 状态，不做任何 myVotes 的修改，保留用户当前的选择
         }
 
         // 如果当前是投票状态，检查是否全员已投
@@ -267,34 +290,18 @@ Page({
             });
         }
 
-        // 进入准备摇奖状态
+        // 进入准备摇奖状态（首次进入时同步 rollConfig 并启动倒计时）
         if (prevStatus !== 'READY_TO_ROLL' && newStatus === 'READY_TO_ROLL') {
-            // 同步准备状态数据
-            const currentOpenId = this.data.currentOpenId;
-            const rollReady = room.rollReady || {};
-            const isReady = rollReady[currentOpenId] === true;
-
+            // rollReady 和 isReady 已在基础数据更新中同步
+            // 这里只需要同步 rollConfig 并启动倒计时
             this.setData({
-                rollReady: rollReady,
-                rollConfig: room.rollConfig || { timeLimit: 10 },
-                isReady: isReady
+                rollConfig: room.rollConfig || { timeLimit: 10 }
             });
-
-            // 启动准备倒计时
             this.startRollCountdown(room.rollConfig);
         }
 
-        // 如果在准备摇奖状态，同步准备状态
-        if (newStatus === 'READY_TO_ROLL') {
-            const currentOpenId = this.data.currentOpenId;
-            const rollReady = room.rollReady || {};
-            const isReady = rollReady[currentOpenId] === true;
 
-            this.setData({
-                rollReady: rollReady,
-                isReady: isReady
-            });
-        }
+        // [已移除] rollReady 和 isReady 已在基础数据更新中同步
 
         // 离开准备状态时清除倒计时
         if (prevStatus === 'READY_TO_ROLL' && newStatus !== 'READY_TO_ROLL') {
@@ -490,8 +497,11 @@ Page({
 
             if (remaining <= 0) {
                 this.stopRollCountdown();
-                // 倒计时结束，触发自动摇奖（只有房主触发，避免重复调用）
-                if (this.data.isHost && this.data.status === 'READY_TO_ROLL') {
+                // 倒计时结束，触发自动摇奖
+                // 注意：移除了 isHost 限制，让任何在线成员都能触发超时检查
+                // 这样即使房主离线，其他成员也能触发自动摇奖
+                // 云函数会处理状态检查，不会重复触发
+                if (this.data.status === 'READY_TO_ROLL') {
                     this.triggerAutoRoll();
                 }
             }
@@ -627,6 +637,14 @@ Page({
     async handleStartVote() {
         if (!this.data.isHost) return;
 
+        // 判断是否为春节特别版菜单（不限制投票数）
+        const menu = this.data.menu;
+        const isSpringFestival = menu?.subType === 'spring_festival' ||
+            menu?.name?.includes('年味') ||
+            menu?.name?.includes('年夜饭');
+        // 春节版：不限制（设为菜单项总数），普通版：最多3项
+        const maxVotes = isSpringFestival ? (menu?.items?.length || 99) : 3;
+
         try {
             wx.showLoading({ title: '开始投票...' });
             const res = await wx.cloud.callFunction({
@@ -636,7 +654,7 @@ Page({
                     data: {
                         roomId: this.data.roomId,
                         voteConfig: {
-                            maxVotes: 3,
+                            maxVotes: maxVotes,
                             timeLimit: 60
                         }
                     }
@@ -916,12 +934,13 @@ Page({
             index++;
         }, 100);
 
-        // 2.5秒后自动停止 (由客户端触发)
+        // 3-4.5秒后随机停止，增加期待感 (由客户端触发)
+        const rollingDuration = 3000 + Math.random() * 1500; // 3000-4500ms
         setTimeout(() => {
             if (this.data.isHost && this.data.status === 'ROLLING') {
                 this.triggerShowResult();
             }
-        }, 2500);
+        }, rollingDuration);
     },
 
     /**

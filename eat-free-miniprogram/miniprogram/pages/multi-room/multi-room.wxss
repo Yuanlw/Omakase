@@ -634,6 +634,27 @@
     box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.05);
 }
 
+/* 投票分组 */
+.vote-group {
+    margin-bottom: 8rpx;
+}
+
+.vote-group:last-child {
+    margin-bottom: 0;
+}
+
+.vote-group-title {
+    padding: 20rpx 32rpx 12rpx;
+    font-size: 26rpx;
+    font-weight: 600;
+    color: #666;
+    background: linear-gradient(180deg, #FAFAFA 0%, #FFFFFF 100%);
+    border-bottom: 1rpx solid #F0F0F0;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
 .vote-item {
     display: flex;
     align-items: center;

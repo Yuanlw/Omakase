@@ -460,6 +460,7 @@ Page({
 
         this.setData({ userInfo: userInfo })
         storage.saveUserInfo(userInfo)
+        storage.syncUserInfoToCloud(userInfo) // 同步到云端
         wx.showToast({ title: '已更新头像', icon: 'none' })
     },
 
@@ -543,6 +544,7 @@ Page({
         })
 
         storage.saveUserInfo(userInfo)
+        storage.syncUserInfoToCloud(userInfo) // 同步到云端
         wx.showToast({ title: '资料已保存', icon: 'success' })
     },
 
@@ -583,6 +585,7 @@ Page({
                 userInfo = { ...this.data.userInfo, avatarUrl: httpsUrl }
                 this.setData({ userInfo: userInfo })
                 storage.saveUserInfo(userInfo)
+                storage.syncUserInfoToCloud(userInfo) // 同步到云端
                 wx.hideLoading()
                 wx.showToast({ title: '头像已更新', icon: 'success' })
             }
@@ -636,6 +639,7 @@ Page({
         })
 
         storage.saveUserInfo(userInfo)
+        storage.syncUserInfoToCloud(userInfo) // 同步到云端
         wx.showToast({ title: '昵称已保存', icon: 'success' })
     },
 

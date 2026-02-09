@@ -60,15 +60,15 @@
         {{newItemIcon || '😋'}}
       </view>
       <input 
+        id="food-input"
         class="add-input"
         placeholder="输入美食名称 (最多12字)"
-        value="{{newItemName}}"
+        value="{{_inputValue}}"
         maxlength="12"
-        bindinput="onInputItem"
         bindconfirm="onAddItem"
         confirm-type="done"
       />
-      <button class="add-icon-btn" bind:tap="onAddItem" disabled="{{!newItemName}}">
+      <button class="add-icon-btn" bind:tap="onAddItem">
         <text class="plus-icon">+</text>
       </button>
     </view>

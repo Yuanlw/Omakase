@@ -23,6 +23,42 @@
     </view>
   </view>
 
+  <!-- v2.0: 场景模式切换 -->
+  <view class="scenario-mode-bar">
+    <view 
+      class="scenario-btn {{!scenarioMode ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode=""
+    >
+      <view class="scenario-icon icon-random"></view>
+      <text class="scenario-label">随机</text>
+    </view>
+    <view 
+      class="scenario-btn {{scenarioMode === 'home' ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode="home"
+    >
+      <view class="scenario-icon icon-home"></view>
+      <text class="scenario-label">宅家</text>
+    </view>
+    <view 
+      class="scenario-btn {{scenarioMode === 'office' ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode="office"
+    >
+      <view class="scenario-icon icon-office"></view>
+      <text class="scenario-label">办公室</text>
+    </view>
+    <view 
+      class="scenario-btn {{scenarioMode === 'economy' ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode="economy"
+    >
+      <view class="scenario-icon icon-economy"></view>
+      <text class="scenario-label">省钱</text>
+    </view>
+  </view>
+
   <!-- 中间：老虎机/转盘区域 (点击可开始) -->
   <view class="main-content">
     <view class="slot-machine {{impactClass}}" bindtap="onStartRandom">
@@ -60,14 +96,68 @@
         <view class="picker-close" bindtap="onCloseListPicker">×</view>
       </view>
       <scroll-view scroll-y class="picker-content">
-        <view class="picker-item {{currentList && currentList.id === item.id ? 'active' : ''}}"
-              wx:for="{{allLists}}"
-              wx:key="id"
-              data-id="{{item.id}}"
-              bindtap="onSelectList">
-          <text class="picker-item-name">{{item.name}}</text>
-          <text class="picker-item-count">{{item.items.length}}项</text>
-          <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
+        <!-- 自定义菜单分组 -->
+        <view class="picker-section" wx:if="{{customLists.length > 0}}">
+          <view class="picker-section-title">我的菜单</view>
+          <view 
+            class="picker-item {{currentList && currentList.id === item.id ? 'active' : ''}} {{dragIndex === index ? 'dragging' : ''}}"
+            wx:for="{{customLists}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            data-index="{{index}}"
+            data-type="custom"
+            bindtap="onSelectList"
+            bindlongpress="onStartDrag"
+            bindtouchmove="onDragMove"
+            bindtouchend="onDragEnd"
+          >
+            <view class="picker-drag-handle">⋮⋮</view>
+            <text class="picker-item-name">{{item.name}}</text>
+            <text class="picker-item-count">{{item.items.length}}项</text>
+            <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
+          </view>
+        </view>
+        
+        <!-- 🧧 春节特别版菜单（限时显示） -->
+        <view class="picker-section spring-festival-section" wx:if="{{springFestivalMenu}}">
+          <view class="picker-section-title">
+            🧧 春节特辑
+            <text class="limited-badge">限时</text>
+          </view>
+          <view 
+            class="picker-item spring-festival-item {{currentList && currentList.id === springFestivalMenu.id ? 'active' : ''}}"
+            data-id="{{springFestivalMenu.id}}"
+            bindtap="onSelectSpringFestivalMenu"
+          >
+            <view class="sf-item-content">
+              <text class="picker-item-name">{{springFestivalMenu.name}}</text>
+              <!-- 已有城市：显示城市名和切换按钮 -->
+              <view class="sf-city-badge-wrapper" wx:if="{{springFestivalMenu.cityName}}" catchtap="onChangeCityTap">
+                <text class="sf-city-badge">📍{{springFestivalMenu.cityName}}</text>
+                <text class="sf-change-btn">切换</text>
+              </view>
+              <!-- 需要选择城市 -->
+              <text class="sf-select-city" wx:if="{{springFestivalMenu.needsCity}}">选择家乡 ›</text>
+            </view>
+            <text class="picker-item-count">{{springFestivalMenu.items.length}}项</text>
+            <text class="picker-item-check" wx:if="{{currentList && currentList.id === springFestivalMenu.id}}">✓</text>
+          </view>
+        </view>
+        
+        <!-- 预设菜单分组 -->
+        <view class="picker-section">
+          <view class="picker-section-title">推荐菜单</view>
+          <view 
+            class="picker-item {{currentList && currentList.id === item.id ? 'active' : ''}}"
+            wx:for="{{presetLists}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="onSelectList"
+          >
+            <text class="picker-item-name">{{item.name}}</text>
+            <text class="picker-item-count">{{item.items.length}}项</text>
+            <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
+          </view>
         </view>
       </scroll-view>
       <!-- 新建菜单按钮 -->
@@ -137,6 +227,20 @@
           确认 {{selectedTags.length > 0 ? '(' + selectedTags.length + ')' : ''}}
         </button>
       </view>
+    </view>
+  </view>
+
+  <!-- 🧧 城市选择弹窗（春节特别版） -->
+  <view class="city-picker-mask {{showCityPicker ? 'show' : ''}}" bindtap="onCloseCityPicker">
+    <view class="city-picker-panel" catchtap="stopPropagation">
+      <view class="city-picker-header">
+        <view class="city-picker-close" bindtap="onCloseCityPicker">×</view>
+      </view>
+      <city-input 
+        initial-city="{{selectedCity}}"
+        bind:success="onCityInputSuccess"
+        bind:error="onCityInputError"
+      />
     </view>
   </view>
 </view>

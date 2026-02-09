@@ -1,7 +1,8 @@
 // pages/edit/edit.js
 const listManager = require('../../utils/list-manager')
-const { FOOD_ICONS } = require('../../data/food-icon-lib')
+const { FOOD_ICONS, matchIconByName } = require('../../data/food-icon-lib')
 const contentSecurity = require('../../utils/content-security')
+const { isPresetList } = require('../../data/preset-lists')
 
 // 智能快捷推荐配置
 const QUICK_SUGGESTIONS = {
@@ -33,7 +34,8 @@ Page({
         newItemIcon: '',
         showIconPicker: false,
         foodIcons: FOOD_ICONS,
-        quickItems: []
+        quickItems: [],
+        isPreset: false // v2.0: 标记是否为预设菜单
     },
 
     /**
@@ -45,13 +47,42 @@ Page({
         if (listId) {
             const list = listManager.getListById(listId)
             if (list) {
+                // v2.0: 检测是否为预设菜单
+                if (isPresetList(listId)) {
+                    wx.showModal({
+                        title: '预设菜单不可修改',
+                        content: '预设菜单是系统推荐的经典组合。是否要复制一份进行个性化编辑？',
+                        confirmText: '复制编辑',
+                        cancelText: '返回',
+                        success: (res) => {
+                            if (res.confirm) {
+                                // 复制菜单并跳转到副本编辑
+                                const duplicated = listManager.duplicateList(listId, `${list.name}（我的）`)
+                                if (duplicated) {
+                                    // 替换当前页面为新菜单编辑页
+                                    wx.redirectTo({
+                                        url: `/pages/edit/edit?id=${duplicated.id}`
+                                    })
+                                } else {
+                                    wx.showToast({ title: '复制失败', icon: 'none' })
+                                    wx.navigateBack()
+                                }
+                            } else {
+                                wx.navigateBack()
+                            }
+                        }
+                    })
+                    return // 阻止继续加载预设菜单
+                }
+
                 // 智能匹配快捷推荐
                 const quickItems = this._getSmartSuggestions(list.name, list.id)
 
                 this.setData({
                     listId: listId,
                     list: list,
-                    quickItems: quickItems
+                    quickItems: quickItems,
+                    isPreset: false
                 })
 
                 // 设置导航栏标题 (统一用"编辑菜单")
@@ -132,11 +163,17 @@ Page({
     },
 
     /**
-     * 输入新选项
+     * 获取输入框的值并清空
      */
-    onInputItem: function (e) {
-        this.setData({
-            newItemName: e.detail.value
+    _getInputValueAndClear: function () {
+        return new Promise((resolve) => {
+            const query = wx.createSelectorQuery().in(this)
+            query.select('#food-input').fields({ properties: ['value'] }).exec((res) => {
+                const value = res[0]?.value || ''
+                // 清空输入框
+                this.setData({ _inputClear: Date.now() })
+                resolve(value)
+            })
         })
     },
 
@@ -161,14 +198,26 @@ Page({
     },
 
     /**
-     * 添加选项 (含防抖处理)
+     * 添加选项 (乐观添加 + 异步安全检测)
      */
-    onAddItem: async function () {
+    onAddItem: async function (e) {
         // 防抖处理：防止快速连续点击
         if (this._isAdding) return
         this._isAdding = true
 
-        const name = this.data.newItemName.trim()
+        // 从事件或输入框获取值
+        let name = ''
+        if (e && e.detail && e.detail.value) {
+            // 来自键盘确认
+            name = e.detail.value.trim()
+        } else {
+            // 来自按钮点击，从 DOM 获取
+            const query = wx.createSelectorQuery().in(this)
+            const res = await new Promise(resolve => {
+                query.select('#food-input').fields({ properties: ['value'] }).exec(resolve)
+            })
+            name = (res[0]?.value || '').trim()
+        }
 
         if (!name) {
             wx.showToast({
@@ -199,20 +248,7 @@ Page({
             return
         }
 
-        // 内容安全检测（静默后台检测）
-        const secResult = await contentSecurity.checkText(name)
-
-        if (!secResult.safe) {
-            wx.showModal({
-                title: '内容违规',
-                content: '您输入的内容包含违规信息，请修改后重试',
-                showCancel: false
-            })
-            this._isAdding = false
-            return
-        }
-
-        // 添加新选项
+        // 🚀 乐观添加：先添加到列表，不等待安全检测
         const newItem = {
             id: listManager.generateId('item'),
             name: name,
@@ -225,9 +261,11 @@ Page({
 
         this.setData({
             'list.items': items,
-            newItemName: '',
             newItemIcon: ''
         })
+
+        // 清空输入框（通过重新设置 placeholder 触发）
+        this._clearInput()
 
         // 自动保存
         this._autoSave()
@@ -237,10 +275,34 @@ Page({
             icon: 'success'
         })
 
-        // 防抖：延迟解锁，防止快速连续添加
+        // 🔒 异步内容安全检测（后台静默执行）
+        contentSecurity.checkText(name).then(secResult => {
+            if (!secResult.safe) {
+                // 检测到违规内容，回滚删除
+                const rollbackItems = this.data.list.items.filter(i => i.id !== newItem.id)
+                this.setData({ 'list.items': rollbackItems })
+                this._autoSave()
+
+                wx.showModal({
+                    title: '内容违规',
+                    content: '您输入的内容包含违规信息，已自动移除',
+                    showCancel: false
+                })
+            }
+        })
+
+        // 防抖：延迟解锁
         setTimeout(() => {
             this._isAdding = false
-        }, 300)
+        }, 200)
+    },
+
+    /**
+     * 清空输入框
+     */
+    _clearInput: function () {
+        // 微信小程序清空 input 的方式：设置一个空值然后触发更新
+        this.setData({ _inputValue: '' })
     },
 
     /**

@@ -86,7 +86,10 @@
 /* === iOS Grouped List Style === */
 .history-list {
     flex: 1;
-    height: 1px;
+    /* 移除 height: 1px，改用更兼容的方式 */
+    /* 小程序 scroll-view 需要明确高度，这里使用 100% 配合父容器 flex: 1 */
+    height: 100%;
+    overflow: hidden;
 }
 
 .list-padding {

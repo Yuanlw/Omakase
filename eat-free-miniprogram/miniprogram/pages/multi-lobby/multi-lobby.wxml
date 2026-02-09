@@ -31,7 +31,7 @@
             <view class="ios-list-footer" style="text-align: center; margin-top: -10rpx; margin-bottom: 40rpx;">创建房间并邀请好友，或者输入房间码加入。</view>
 
             <!-- 我的房间 - 加载中状态 -->
-            <view class="glass-list-wrapper" wx:if="{{isLoadingRooms && myRooms.length === 0}}">
+            <view class="glass-list-wrapper" wx:if="{{isLoadingRooms && myRooms.length === 0 && joinedRooms.length === 0}}">
                 <view class="glass-blur-bg"></view>
                 <view class="ios-list-container">
                     <view class="glass-header">
@@ -45,14 +45,14 @@
                 </view>
             </view>
 
-            <!-- 我的房间列表 (Glassy Container) -->
+             <!-- 我创建的房间列表 (Glassy Container) -->
             <view class="glass-list-wrapper" wx:if="{{myRooms.length > 0}}">
                 <!-- Background Blur Decoration -->
                 <view class="glass-blur-bg"></view>
                 
                 <view class="ios-list-container">
                     <view class="glass-header">
-                        <text class="glass-header-title">My Rooms</text>
+                        <text class="glass-header-title">My Rooms ({{myRooms.length}})</text>
                     </view>
                     
                     <view class="glass-list-content">
@@ -87,6 +87,62 @@
                                 <view class="list-action-btn more" catchtap="handleRoomActionSheet" data-room="{{item}}">
                                     <text class="more-icon">•••</text>
                                 </view>
+                            </view>
+                        </view>
+                    </view>
+                </view>
+            </view>
+
+            <!-- 我参与的房间列表 (Joined Rooms) -->
+            <view class="glass-list-wrapper" wx:if="{{joinedRooms.length > 0}}" style="margin-top: 32rpx;">
+                <view class="glass-blur-bg" style="background: rgba(255, 255, 255, 0.5);"></view>
+                
+                <view class="ios-list-container">
+                    <view class="glass-header">
+                        <text class="glass-header-title">Joined Rooms ({{joinedRooms.length}})</text>
+                    </view>
+                    
+                    <view class="glass-list-content">
+                        <view 
+                            class="ios-cell ios-cell-access {{!item.isActive ? 'inactive-room' : ''}}" 
+                            wx:for="{{joinedRooms}}" 
+                            wx:key="roomId"
+                            bindtap="onEnterMyRoom" 
+                            data-room="{{item}}"
+                        >
+                            <!-- 左侧装饰条 (Visual Indicator) -->
+                            <view class="joined-indicator {{!item.isActive ? 'inactive' : ''}}"></view>
+
+                            <view class="ios-cell-body room-info-row" style="padding-left: 16rpx;">
+                                <!-- Top Row: Name -->
+                                <view class="room-top-row">
+                                    <text class="ios-cell-title">{{item.roomName || item.menuTitle}}</text>
+                                    <view class="host-tag">
+                                        <text class="host-tag-icon">👑</text>
+                                        <text class="host-tag-text">{{item.hostNickname}}</text>
+                                    </view>
+                                    <!-- 已离开标记 -->
+                                    <view class="left-tag" wx:if="{{!item.isActive}}">
+                                        <text>已离开</text>
+                                    </view>
+                                </view>
+                                
+                                <!-- Bottom Row: Meta Info (Compact) -->
+                                <view class="room-bottom-row">
+                                    <view class="compact-meta-item">
+                                        <text class="meta-icon">#</text>
+                                        <text class="meta-value">{{item.code}}</text>
+                                    </view>
+                                    <text class="meta-dot-separator">•</text>
+                                    <view class="compact-meta-item">
+                                        <text class="meta-icon">👥</text>
+                                        <text class="meta-value">{{item.memberCount}}人</text>
+                                    </view>
+                                </view>
+                            </view>
+                            <view class="ios-cell-ft">
+                                <!-- 已离开房间显示"重新加入"提示 -->
+                                <text class="rejoin-hint" wx:if="{{!item.isActive}}">点击加入</text>
                             </view>
                         </view>
                     </view>

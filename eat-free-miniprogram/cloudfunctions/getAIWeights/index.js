@@ -6,6 +6,70 @@ cloud.init({
     env: cloud.DYNAMIC_CURRENT_ENV
 });
 
+const db = cloud.database();
+const _ = db.command;
+
+// ==========================================
+// 限额配置（智能引擎：静默降级，不提示用户）
+// ==========================================
+const AI_DAILY_LIMIT = 10;
+
+// ==========================================
+// 限额检查函数（静默模式）
+// ==========================================
+async function checkAndUpdateQuota(openid) {
+    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+    const quotaCollection = db.collection('ai_quota');
+
+    try {
+        // 查询今日记录
+        const record = await quotaCollection
+            .where({
+                openid: openid,
+                type: 'aiWeights',
+                date: today
+            })
+            .get();
+
+        let currentCount = 0;
+
+        if (record.data.length > 0) {
+            currentCount = record.data[0].count || 0;
+
+            // 检查是否超限（静默返回，不记录日志避免暴露）
+            if (currentCount >= AI_DAILY_LIMIT) {
+                return { allowed: false, count: currentCount };
+            }
+
+            // 更新计数
+            await quotaCollection.doc(record.data[0]._id).update({
+                data: {
+                    count: _.inc(1),
+                    updated_at: db.serverDate()
+                }
+            });
+        } else {
+            // 创建新记录
+            await quotaCollection.add({
+                data: {
+                    openid: openid,
+                    type: 'aiWeights',
+                    date: today,
+                    count: 1,
+                    created_at: db.serverDate(),
+                    updated_at: db.serverDate()
+                }
+            });
+        }
+
+        return { allowed: true, count: currentCount + 1 };
+    } catch (err) {
+        console.error('[getAIWeights] Quota check error:', err);
+        // 出错时允许调用
+        return { allowed: true, count: 0 };
+    }
+}
+
 // ==========================================
 // 1. LLM Adapters
 // ==========================================
@@ -121,6 +185,23 @@ Rules:
 // ==========================================
 exports.main = async (event, context) => {
     const { payload, aiConfig } = event;
+
+    // 获取用户 openid
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+
+    // 检查限额（静默模式，不提示用户）
+    if (openid) {
+        const quotaResult = await checkAndUpdateQuota(openid);
+        if (!quotaResult.allowed) {
+            // 返回静默降级标志，前端会使用基础引擎
+            return {
+                success: false,
+                error: 'QUOTA_EXCEEDED',
+                silent: true  // 静默标志，前端不应显示错误
+            };
+        }
+    }
 
     // payload: { env, user_profile, menu_context }
     // aiConfig: { mode, customUrl... }

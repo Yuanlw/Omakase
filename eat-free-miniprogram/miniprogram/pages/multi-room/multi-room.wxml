@@ -99,20 +99,43 @@
             </view>
             
             <scroll-view class="vote-list" scroll-y>
-                <view 
-                    class="vote-item {{voteHelper.includes(myVotes, item.id) ? 'voted' : ''}}" 
-                    wx:for="{{menu.items}}" 
-                    wx:key="id"
-                    bindtap="handleVoteItem"
-                    data-id="{{item.id}}"
-                >
-                    <view class="vote-item-info">
-                        <text class="vote-item-name">{{item.name}}</text>
+                <!-- 分组展示（春节特别版菜单） -->
+                <block wx:if="{{menu.groups && menu.groups.length > 0}}">
+                    <view class="vote-group" wx:for="{{menu.groups}}" wx:key="name" wx:for-item="group">
+                        <view class="vote-group-title">{{group.name}}</view>
+                        <view 
+                            class="vote-item {{voteHelper.includes(myVotes, item.id) ? 'voted' : ''}}" 
+                            wx:for="{{group.items}}" 
+                            wx:key="id"
+                            bindtap="handleVoteItem"
+                            data-id="{{item.id}}"
+                        >
+                            <view class="vote-item-info">
+                                <text class="vote-item-name">{{item.name}}</text>
+                            </view>
+                            <view class="vote-check {{voteHelper.includes(myVotes, item.id) ? 'checked' : ''}}">
+                                {{voteHelper.includes(myVotes, item.id) ? '✓' : ''}}
+                            </view>
+                        </view>
                     </view>
-                    <view class="vote-check {{voteHelper.includes(myVotes, item.id) ? 'checked' : ''}}">
-                        {{voteHelper.includes(myVotes, item.id) ? '✓' : ''}}
+                </block>
+                <!-- 扁平展示（普通菜单） -->
+                <block wx:else>
+                    <view 
+                        class="vote-item {{voteHelper.includes(myVotes, item.id) ? 'voted' : ''}}" 
+                        wx:for="{{menu.items}}" 
+                        wx:key="id"
+                        bindtap="handleVoteItem"
+                        data-id="{{item.id}}"
+                    >
+                        <view class="vote-item-info">
+                            <text class="vote-item-name">{{item.name}}</text>
+                        </view>
+                        <view class="vote-check {{voteHelper.includes(myVotes, item.id) ? 'checked' : ''}}">
+                            {{voteHelper.includes(myVotes, item.id) ? '✓' : ''}}
+                        </view>
                     </view>
-                </view>
+                </block>
             </scroll-view>
         </view>
 

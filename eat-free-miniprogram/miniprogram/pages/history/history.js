@@ -42,9 +42,13 @@ Page({
      * 加载并分组历史记录
      */
     loadHistory: function () {
+        console.log('[History] Loading history...');
         const allHistory = historyManager.getAll();
+        console.log('[History] Raw data:', JSON.stringify(allHistory));
+        console.log('[History] Count:', allHistory ? allHistory.length : 0);
 
         if (!allHistory || allHistory.length === 0) {
+            console.log('[History] No data found, showing empty state');
             this.setData({
                 groupedHistory: [],
                 isEmpty: true
@@ -54,11 +58,14 @@ Page({
 
         // 按日期分组
         const grouped = this.groupByDate(allHistory);
+        console.log('[History] Grouped result:', JSON.stringify(grouped));
+        console.log('[History] Group count:', grouped ? grouped.length : 0);
 
         this.setData({
             groupedHistory: grouped,
             isEmpty: false
         });
+        console.log('[History] setData done, isEmpty:', this.data.isEmpty, 'groupedHistory length:', this.data.groupedHistory.length);
     },
 
     /**

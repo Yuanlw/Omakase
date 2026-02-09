@@ -223,6 +223,62 @@ function getStorageInfo() {
     }
 }
 
+/**
+ * 从云端加载用户信息
+ * @returns {Promise<Object|null>} 云端用户信息或 null
+ */
+async function loadUserInfoFromCloud() {
+    try {
+        const res = await wx.cloud.callFunction({
+            name: 'getOpenId',
+            data: { action: 'getUserInfo' }
+        })
+
+        if (res.result && res.result.success && res.result.data) {
+            console.log('[Storage] Loaded user info from cloud:', res.result.data)
+            return res.result.data
+        }
+        return null
+    } catch (err) {
+        console.error('[Storage] loadUserInfoFromCloud error:', err)
+        return null
+    }
+}
+
+/**
+ * 同步用户信息到云端
+ * @param {Object} userInfo - 用户信息对象
+ * @returns {Promise<boolean>} 是否成功
+ */
+async function syncUserInfoToCloud(userInfo) {
+    if (!userInfo) return false
+
+    try {
+        const res = await wx.cloud.callFunction({
+            name: 'getOpenId',
+            data: {
+                action: 'saveUserInfo',
+                userInfo: {
+                    nickName: userInfo.nickName || '',
+                    avatarUrl: userInfo.avatarUrl || '',
+                    avatarSeed: userInfo.avatarSeed || '',
+                    source: userInfo.source || 'manual'
+                }
+            }
+        })
+
+        if (res.result && res.result.success) {
+            console.log('[Storage] Synced user info to cloud')
+            return true
+        }
+        console.warn('[Storage] Sync to cloud failed:', res.result)
+        return false
+    } catch (err) {
+        console.error('[Storage] syncUserInfoToCloud error:', err)
+        return false
+    }
+}
+
 module.exports = {
     KEYS,
     setStorage,
@@ -241,5 +297,8 @@ module.exports = {
     updateSetting,
     getUserInfo,
     saveUserInfo,
-    getStorageInfo
+    getStorageInfo,
+    loadUserInfoFromCloud,
+    syncUserInfoToCloud
 }
+

@@ -44,25 +44,59 @@ App({
     },
 
     /**
-     * 初始化默认头像种子
+     * 初始化默认头像种子（云端优先）
+     * 1. 尝试从云端加载用户信息
+     * 2. 若云端有数据，合并到本地
+     * 3. 若云端无数据，使用本地或生成新数据，然后同步到云端
      */
-    initAvatarSeed: function () {
-        const userInfo = storage.getUserInfo() || {}
-        if (!userInfo.avatarSeed) {
-            const seed = AvatarLib.generateSeed()
-            console.log('Generating new avatar seed:', seed)
-            userInfo.avatarSeed = seed
+    initAvatarSeed: async function () {
+        const localUserInfo = storage.getUserInfo() || {}
 
-            // 如果没有昵称，也生成一个默认昵称
-            if (!userInfo.nickName) {
+        // 尝试从云端加载
+        try {
+            const cloudUserInfo = await storage.loadUserInfoFromCloud()
+
+            if (cloudUserInfo && (cloudUserInfo.avatarSeed || cloudUserInfo.nickName)) {
+                // 云端有数据，合并到本地（云端优先）
+                const mergedInfo = {
+                    ...localUserInfo,
+                    ...cloudUserInfo,  // 云端数据覆盖本地
+                    openId: localUserInfo.openId || ''
+                }
+                storage.saveUserInfo(mergedInfo)
+                console.log('[App] Loaded user info from cloud:', mergedInfo.nickName)
+                return
+            }
+        } catch (err) {
+            console.warn('[App] Cloud load failed, using local:', err.message)
+        }
+
+        // 云端无数据或加载失败，检查本地
+        if (!localUserInfo.avatarSeed) {
+            // 本地也没有，生成新的
+            const seed = AvatarLib.generateSeed()
+            console.log('[App] Generating new avatar seed:', seed)
+            localUserInfo.avatarSeed = seed
+
+            if (!localUserInfo.nickName) {
                 const nickname = AvatarLib.getNickname(seed)
-                console.log('Generating default nickname:', nickname)
-                userInfo.nickName = nickname
+                console.log('[App] Generating default nickname:', nickname)
+                localUserInfo.nickName = nickname
             }
 
-            storage.saveUserInfo(userInfo)
+            storage.saveUserInfo(localUserInfo)
+
+            // 同步到云端（异步，不阻塞）
+            storage.syncUserInfoToCloud(localUserInfo).catch(err => {
+                console.warn('[App] Failed to sync new user info to cloud:', err)
+            })
         } else {
-            console.log('Loaded existing avatar seed:', userInfo.avatarSeed)
+            console.log('[App] Loaded existing avatar seed:', localUserInfo.avatarSeed)
+
+            // 本地有数据但云端没有，同步到云端
+            storage.syncUserInfoToCloud(localUserInfo).catch(err => {
+                console.warn('[App] Failed to sync existing user info to cloud:', err)
+            })
         }
     },
 
