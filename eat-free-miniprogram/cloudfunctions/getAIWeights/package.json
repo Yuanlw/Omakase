@@ -1,0 +1,11 @@
+{
+    "name": "getAIWeights",
+    "version": "1.0.0",
+    "description": "AI Decision Engine using Multi-LLM",
+    "main": "index.js",
+    "dependencies": {
+        "wx-server-sdk": "latest",
+        "axios": "^1.6.0"
+    },
+    "private": true
+}

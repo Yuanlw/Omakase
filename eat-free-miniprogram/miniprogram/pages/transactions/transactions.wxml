@@ -1,0 +1,98 @@
+<view class="page-container">
+  <!-- 自定义导航栏 -->
+  <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
+    <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
+      <view class="nav-back" bindtap="onBack">
+        <text class="back-chevron">‹</text>
+      </view>
+      <text class="nav-title">收支明细</text>
+    </view>
+  </view>
+
+  <!-- 内容区域 -->
+  <view class="content-wrapper" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+
+    <!-- 余额摘要卡片 -->
+    <view class="summary-card">
+      <view class="summary-main">
+        <text class="summary-label">当前余额</text>
+        <view class="summary-balance-row">
+          <text class="summary-balance">{{isLoading ? '--' : balance}}</text>
+          <text class="summary-unit">O币</text>
+        </view>
+      </view>
+      <view class="summary-stats">
+        <view class="stat-item">
+          <text class="stat-value earn">{{isLoading ? '--' : totalEarned}}</text>
+          <text class="stat-label">累计收入</text>
+        </view>
+        <view class="stat-divider"></view>
+        <view class="stat-item">
+          <text class="stat-value spend">{{isLoading ? '--' : totalSpent}}</text>
+          <text class="stat-label">累计支出</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 加载中 -->
+    <view class="loading-state" wx:if="{{isLoading}}">
+      <text class="loading-text">加载中...</text>
+    </view>
+
+    <!-- 空状态 -->
+    <view class="empty-state" wx:elif="{{isEmpty}}">
+      <view class="empty-icon">📭</view>
+      <view class="empty-text">暂无交易记录</view>
+      <view class="empty-hint">签到或使用 AI 功能后将在这里显示</view>
+    </view>
+
+    <!-- 交易列表 -->
+    <scroll-view class="transaction-list" scroll-y wx:else>
+      <view class="list-padding">
+        <view class="ios-list-group" wx:for="{{groupedTransactions}}" wx:key="date">
+
+          <!-- 日期标题 -->
+          <view class="ios-list-header">
+            <text class="header-main">{{item.displayDate}}</text>
+            <text class="header-sub" wx:if="{{item.displayDate !== item.date}}">{{item.date}}</text>
+          </view>
+
+          <!-- 列表容器 -->
+          <view class="ios-list-container">
+            <view class="ios-cell" wx:for="{{item.items}}" wx:for-item="tx" wx:key="_id">
+
+              <!-- 图标 -->
+              <view class="ios-cell-icon-container {{tx.isEarn ? 'icon-earn' : 'icon-spend'}}">
+                <text class="tx-icon">{{tx.icon}}</text>
+              </view>
+
+              <!-- 内容 -->
+              <view class="ios-cell-body">
+                <view class="cell-top">
+                  <text class="tx-name">{{tx.sourceName}}</text>
+                  <text class="time-badge">{{tx.displayTime}}</text>
+                </view>
+                <view class="cell-bottom" wx:if="{{tx.desc}}">
+                  <text class="tx-desc">{{tx.desc}}</text>
+                </view>
+              </view>
+
+              <!-- 金额 -->
+              <view class="ios-cell-ft">
+                <text class="tx-amount {{tx.isEarn ? 'amount-earn' : 'amount-spend'}}">{{tx.amountText}}</text>
+              </view>
+
+            </view>
+          </view>
+
+        </view>
+
+        <!-- 底部提示 -->
+        <view class="list-footer">
+          <text class="footer-hint">仅展示最近 50 条记录</text>
+        </view>
+      </view>
+    </scroll-view>
+
+  </view>
+</view>

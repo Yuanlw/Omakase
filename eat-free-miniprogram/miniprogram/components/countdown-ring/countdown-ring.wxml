@@ -1,0 +1,41 @@
+<!--components/countdown-ring/countdown-ring.wxml-->
+<view class="countdown-ring" style="width: {{size}}rpx; height: {{size}}rpx;">
+  <svg viewBox="0 0 100 100" class="ring-svg">
+    <!-- 背景圆环 -->
+    <circle 
+      cx="50" 
+      cy="50" 
+      r="45" 
+      fill="none" 
+      stroke="#E5E5E5" 
+      stroke-width="8"
+    />
+    <!-- 进度圆环 -->
+    <circle 
+      cx="50" 
+      cy="50" 
+      r="45" 
+      fill="none" 
+      stroke="url(#gradient)" 
+      stroke-width="8"
+      stroke-linecap="round"
+      stroke-dasharray="{{circumference}}"
+      stroke-dashoffset="{{dashOffset}}"
+      transform="rotate(-90 50 50)"
+      class="progress-ring"
+    />
+    <!-- 渐变定义 -->
+    <defs>
+      <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" style="stop-color:#5856D6"/>
+        <stop offset="100%" style="stop-color:#FF6B6B"/>
+      </linearGradient>
+    </defs>
+  </svg>
+  
+  <!-- 中心文字 -->
+  <view class="center-text">
+    <text class="seconds">{{remaining}}</text>
+    <text class="unit">秒</text>
+  </view>
+</view>

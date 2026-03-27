@@ -3,7 +3,7 @@
 .page-container {
   min-height: 100vh;
   background: var(--bg-gray);
-  padding-bottom: 150rpx;
+  padding-bottom: 40rpx; /* 移除保存按钮后减小底部间距 */
 }
 
 /* 名称编辑区 */
@@ -150,23 +150,24 @@
 
 .add-input-wrap {
   display: flex;
-  gap: 24rpx;
+  gap: 16rpx;
   margin-bottom: 24rpx;
   background: #F7F8FA;
-  padding: 16rpx;
+  padding: 12rpx;
   border-radius: 24rpx;
   align-items: center;
 }
 
 .icon-btn {
-  width: 80rpx;
-  height: 80rpx;
+  width: 72rpx;
+  height: 72rpx;
+  flex-shrink: 0;
   background: #FFFFFF;
-  border-radius: 20rpx;
+  border-radius: 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 40rpx;
+  font-size: 36rpx;
   border: 1rpx solid #E6E8EB;
   transition: all 0.2s;
 }
@@ -178,20 +179,23 @@
 
 .add-input {
   flex: 1;
-  height: 80rpx;
-  background: transparent;
+  height: 72rpx;
+  min-height: 72rpx;
+  background: #FFFFFF;
   font-size: 30rpx;
   border: none;
-  padding: 0 12rpx;
+  padding: 0 24rpx;
+  border-radius: 16rpx;
+  box-sizing: border-box;
 }
 
 .add-icon-btn {
-  width: 80rpx !important;
-  min-width: 80rpx !important;
-  height: 80rpx !important;
-  flex: 0 0 80rpx; /* Fix width in flex */
+  width: 72rpx !important;
+  min-width: 72rpx !important;
+  height: 72rpx !important;
+  flex: 0 0 72rpx;
   background: linear-gradient(135deg, #666666 0%, #444444 100%);
-  border-radius: 20rpx;
+  border-radius: 16rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -199,7 +203,7 @@
   padding: 0 !important;
   min-height: 0;
   border: none;
-  box-shadow: 0 4rpx 10rpx rgba(0, 0, 0, 0.1); /* Subtle shadow */
+  box-shadow: 0 4rpx 10rpx rgba(0, 0, 0, 0.1);
 }
 
 .add-icon-btn[disabled] {
@@ -208,8 +212,8 @@
 }
 
 .plus-icon {
-  color: #FFFFFF; /* 白色图标，确保在深灰背景上可见 */
-  font-size: 40rpx;
+  color: #FFFFFF;
+  font-size: 36rpx;
   font-weight: bold;
   line-height: 1;
 }
@@ -377,4 +381,44 @@
 .save-btn:active {
   transform: scale(0.98);
   background: #E0E0E0;
+}
+
+/* 撤销删除 Snackbar */
+.undo-snackbar {
+  position: fixed;
+  bottom: calc(160rpx + env(safe-area-inset-bottom));
+  left: 32rpx;
+  right: 32rpx;
+  background: #333333;
+  border-radius: 24rpx;
+  padding: 24rpx 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.2);
+  z-index: 200;
+  opacity: 0;
+  transform: translateY(40rpx);
+  visibility: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.undo-snackbar.show {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+}
+
+.undo-text {
+  font-size: 28rpx;
+  color: #FFFFFF;
+}
+
+.undo-btn {
+  font-size: 28rpx;
+  color: #4facfe;
+  font-weight: bold;
+  padding: 8rpx 20rpx;
+  border-radius: 16rpx;
+  background: rgba(79, 172, 254, 0.15);
 }

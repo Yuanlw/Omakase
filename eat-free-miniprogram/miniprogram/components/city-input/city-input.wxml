@@ -1,0 +1,104 @@
+<!--components/city-input/city-input.wxml-->
+<view class="city-input-container">
+  <!-- 标题 -->
+  <view class="header">
+    <view class="title">🧧 选择你的家乡</view>
+    <view class="subtitle">我们将为你推荐当地的年夜饭和特色美食</view>
+  </view>
+
+  <!-- 输入区域 -->
+  <view class="input-section">
+    <view class="input-wrapper {{loading ? 'loading' : ''}}">
+      <input 
+        class="city-input"
+        type="text"
+        placeholder="输入城市名称，如：西安、成都..."
+        value="{{inputValue}}"
+        bindinput="onInput"
+        bindconfirm="onConfirm"
+        disabled="{{loading}}"
+        confirm-type="search"
+      />
+      <view class="input-icon" wx:if="{{!loading}}">🔍</view>
+      <view class="loading-icon" wx:if="{{loading}}">
+        <view class="spinner"></view>
+      </view>
+    </view>
+    
+    <!-- 确认按钮 -->
+    <button 
+      class="confirm-btn {{!inputValue || loading ? 'disabled' : ''}}"
+      bindtap="onConfirm"
+      disabled="{{!inputValue || loading}}"
+    >
+      {{loading ? '正在获取...' : '确定'}}
+    </button>
+  </view>
+
+  <!-- 错误提示 -->
+  <view class="error-tip" wx:if="{{errorMsg}}">
+    <text class="error-icon">⚠️</text>
+    <text class="error-text">{{errorMsg}}</text>
+  </view>
+
+  <!-- 纠错提示 -->
+  <view class="correction-tip" wx:if="{{correction}}">
+    <text class="correction-icon">💡</text>
+    <text class="correction-text">已自动纠正为：{{correction}}</text>
+  </view>
+
+  <!-- 📍 已保存的城市菜单（不消耗AI次数） -->
+  <view class="saved-menus-section" wx:if="{{savedMenus.length > 0}}">
+    <view class="section-title">
+      📍 已获取的城市
+      <text class="section-hint">切换不消耗次数</text>
+    </view>
+    <scroll-view class="saved-menus-scroll" scroll-x>
+      <view class="saved-menus-list">
+        <view 
+          class="saved-menu-item {{inputValue === item.cityName ? 'selected' : ''}}" 
+          wx:for="{{savedMenus}}" 
+          wx:key="cityName"
+          bindtap="onSelectSavedMenu"
+          data-city="{{item.cityName}}"
+        >
+          <text class="saved-menu-name">{{item.cityName}}</text>
+          <text class="saved-menu-count">{{item.itemCount}}道</text>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 热门城市快捷入口 -->
+  <view class="hot-cities-section">
+    <view class="section-title">🔥 热门城市</view>
+    <view class="hot-cities-grid">
+      <view 
+        class="hot-city-tag" 
+        wx:for="{{hotCities}}" 
+        wx:key="*this"
+        bindtap="onSelectHotCity"
+        data-city="{{item}}"
+      >
+        {{item}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 历史记录 -->
+  <view class="history-section" wx:if="{{recentCities.length > 0}}">
+    <view class="section-title">⏰ 最近选择</view>
+    <view class="recent-cities">
+      <view 
+        class="recent-city-item" 
+        wx:for="{{recentCities}}" 
+        wx:key="*this"
+        bindtap="onSelectRecentCity"
+        data-city="{{item}}"
+      >
+        <text class="city-name">{{item}}</text>
+        <text class="arrow">›</text>
+      </view>
+    </view>
+  </view>
+</view>
