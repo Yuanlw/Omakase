@@ -6,6 +6,7 @@ let historyManager = null;
 let decision = null;
 let aiEngine = null;
 let achievementManager = null;
+let pointsManager = null;
 
 try {
     listManager = require('../../utils/list-manager')
@@ -22,6 +23,8 @@ try {
     console.log('Index JS: required aiEngine')
     achievementManager = require('../../utils/achievement-manager')
     console.log('Index JS: required achievementManager')
+    pointsManager = require('../../utils/points-manager')
+    console.log('Index JS: required pointsManager')
 } catch (e) {
     console.error('Index JS: require failed', e)
 }
@@ -77,8 +80,8 @@ Page({
         selectedCity: '' // 已选择的城市
     },
 
-    onLoad: function () {
-        console.log('== Index Page onLoad ==')
+    onLoad: function (options) {
+        console.log('== Index Page onLoad ==', options)
 
         // 获取系统信息，适配自定义导航栏
         const systemInfo = wx.getSystemInfoSync()
@@ -100,6 +103,39 @@ Page({
             return
         }
         this.initData()
+
+        // 裂变增长：处理邀请人参数
+        const referrer = options.referrer || getApp().globalData.referrerOpenid
+        if (referrer && pointsManager) {
+            this._handleReferral(referrer)
+        }
+    },
+
+    /**
+     * 裂变增长：处理邀请关系绑定
+     */
+    async _handleReferral(referrerOpenid) {
+        try {
+            console.log('[Index] Binding referral:', referrerOpenid)
+            const result = await pointsManager.bindReferral(referrerOpenid)
+            if (result.success) {
+                const reward = result.data.inviteeReward || 0
+                wx.showToast({
+                    title: `🎉 受邀奖励 +${reward} O币`,
+                    icon: 'none',
+                    duration: 2500
+                })
+                console.log('[Index] Referral bound successfully:', result.data)
+            } else if (result.alreadyInvited) {
+                console.log('[Index] User already invited, skipping')
+            } else {
+                console.log('[Index] Referral binding failed:', result.error)
+            }
+            // 清除 referrer 标记，避免重复绑定
+            getApp().globalData.referrerOpenid = null
+        } catch (err) {
+            console.error('[Index] _handleReferral error:', err)
+        }
     },
 
     onShow: function () {
@@ -177,6 +213,25 @@ Page({
                 console.log('[Index] Spring Festival period, auto-selecting festival menu');
                 storage.saveCurrentListId(springFestivalMenu.id);
                 finalCurrentList = springFestivalMenu;
+            }
+        } else if (!springFestivalMenu && currentList && currentList.id === 'preset_spring_festival') {
+            // 春节已结束，但当前菜单仍是春节特别版，自动切换到第一个可用菜单
+            console.log('[Index] Spring Festival ended, resetting from festival menu');
+            const normalLists = [...customLists, ...presetLists];
+            if (normalLists.length > 0) {
+                storage.saveCurrentListId(normalLists[0].id);
+                finalCurrentList = normalLists[0];
+            }
+        }
+
+        // 兜底：如果 finalCurrentList 仍为 null，重新初始化并强制选择第一个菜单
+        if (!finalCurrentList) {
+            console.log('[Index] No current list found, forcing re-init');
+            listManager.initLists();
+            const recoveredLists = listManager.getAllLists();
+            if (recoveredLists.length > 0) {
+                finalCurrentList = recoveredLists[0];
+                storage.saveCurrentListId(recoveredLists[0].id);
             }
         }
 
@@ -563,7 +618,7 @@ Page({
      */
     onSelectList: function (e) {
         const id = e.currentTarget.dataset.id
-        if (id !== this.data.currentList.id) {
+        if (!this.data.currentList || id !== this.data.currentList.id) {
             listManager.setCurrentList(id)
             this.initData()
         }
@@ -881,10 +936,16 @@ Page({
             }
         }
 
+        // 裂变增长：分享链接携带邀请人标识
+        const myOpenid = getApp().globalData.myOpenid
+        const path = myOpenid
+            ? `/pages/index/index?referrer=${myOpenid}`
+            : '/pages/index/index'
+
         return {
             title: '今天吃什么？点一下，Omakase 3秒帮你决定！',
-            path: '/pages/index/index',
-            imageUrl: '/images/share-card.png' // 建议后续让设计师提供专用分享图，尺寸 5:4
+            path: path,
+            imageUrl: '/images/share-card.png'
         }
     },
 

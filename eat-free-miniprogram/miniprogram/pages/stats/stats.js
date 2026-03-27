@@ -124,9 +124,13 @@ Page({
 
     onShareAppMessage: function () {
         const topFood = this.data.favItems.length > 0 ? this.data.favItems[0].name : '美食';
+        const myOpenid = getApp().globalData.myOpenid
+        const path = myOpenid
+            ? `/pages/index/index?referrer=${myOpenid}`
+            : '/pages/index/index'
         return {
             title: `通过数据分析，原来我的真爱是${topFood}！`,
-            path: '/pages/stats/stats'
+            path: path
         };
     }
 });

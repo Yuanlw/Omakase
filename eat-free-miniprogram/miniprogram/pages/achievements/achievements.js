@@ -60,9 +60,13 @@ Page({
 
     onShareAppMessage: function () {
         const summary = this.data.summary;
+        const myOpenid = getApp().globalData.myOpenid
+        const path = myOpenid
+            ? `/pages/index/index?referrer=${myOpenid}`
+            : '/pages/index/index'
         return {
             title: `我已解锁 ${summary.unlocked}/${summary.total} 个成就，来挑战我吧！`,
-            path: '/pages/index/index'
+            path: path
         };
     }
 });

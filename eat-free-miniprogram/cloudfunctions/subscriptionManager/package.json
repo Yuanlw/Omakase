@@ -1,0 +1,9 @@
+{
+    "name": "subscription-manager",
+    "version": "1.0.0",
+    "description": "订阅管理云函数（饮食周报等）",
+    "main": "index.js",
+    "dependencies": {
+        "wx-server-sdk": "~2.6.3"
+    }
+}

@@ -66,8 +66,15 @@
             </view>
 
             <view class="ios-cell-ft">
-              <icon wx:if="{{item.unlocked}}" type="success_no_circle" size="16" color="#34C759"></icon>
-              <text wx:else class="lock-icon">🔒</text>
+              <view wx:if="{{item.unlocked}}" class="reward-tag">
+                <text class="reward-value">+{{item.reward}}</text>
+                <text class="reward-coin">O币</text>
+                <icon type="success_no_circle" size="14" color="#34C759"></icon>
+              </view>
+              <view wx:else class="reward-tag-locked">
+                <text class="reward-value-locked">+{{item.reward}}</text>
+                <text class="lock-icon">🔒</text>
+              </view>
             </view>
           </view>
         </view>

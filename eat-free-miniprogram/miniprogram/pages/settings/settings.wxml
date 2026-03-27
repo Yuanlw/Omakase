@@ -30,6 +30,193 @@
     </view>
   </view>
 
+  <!-- O 币余额卡片 -->
+  <view class="ios-list-group">
+    <view class="ios-list-header">Omakase币</view>
+    <view class="ios-list-container">
+      <view class="ocoin-card" bindtap="onOpenTransactions">
+        <view class="ocoin-info">
+          <view class="ocoin-balance-row">
+            <text class="ocoin-label">余额</text>
+            <text class="ocoin-balance">{{isLoadingPoints ? '--' : pointsBalance}}</text>
+            <text class="ocoin-unit">O 币</text>
+          </view>
+          <view class="ocoin-streak" wx:if="{{pointsStreak > 0}}">
+            <text>已连续签到 {{pointsStreak}} 天</text>
+          </view>
+        </view>
+        <view class="ocoin-checkin">
+          <button 
+            class="checkin-btn {{hasCheckedIn ? 'checked' : ''}}" 
+            catchtap="onCheckIn"
+            disabled="{{hasCheckedIn || isCheckingIn || isLoadingPoints}}"
+          >
+            <text>{{isLoadingPoints ? '...' : (hasCheckedIn ? '✓ 已签到' : (isCheckingIn ? '签到中...' : '签到 +5'))}}</text>
+          </button>
+        </view>
+      </view>
+
+      <!-- O 币说明区域 -->
+      <view class="ocoin-guide" bindtap="onToggleOcoinGuide">
+        <view class="ocoin-guide-header">
+          <text class="ocoin-guide-title">关于 Omakase  币</text>
+          <text class="ocoin-guide-arrow {{showOcoinGuide ? 'expanded' : ''}}">›</text>
+        </view>
+      </view>
+
+      <!-- 展开的说明内容 -->
+      <view class="ocoin-guide-body {{showOcoinGuide ? 'show' : ''}}">
+        
+        <!-- 赚取方式 -->
+        <view class="ocoin-section">
+          <view class="ocoin-section-label earn">
+            <text class="ocoin-section-dot earn-dot"></text>
+            <text>赚取方式</text>
+          </view>
+          
+          <view class="ocoin-ways">
+            <view class="ocoin-way-item">
+              <text class="way-icon">📅</text>
+              <view class="way-detail">
+                <text class="way-name">每日签到</text>
+                <text class="way-desc">每天 +5 O 币</text>
+              </view>
+              <text class="way-badge earn-badge">每日</text>
+            </view>
+            
+            <view class="ocoin-way-item">
+              <text class="way-icon">🔥</text>
+              <view class="way-detail">
+                <text class="way-name">连续签到加成</text>
+                <text class="way-desc">3天+2 · 5天+5 · 7天+10</text>
+              </view>
+              <text class="way-badge streak-badge">加成</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">🎁</text>
+              <view class="way-detail">
+                <text class="way-name">打赏充值</text>
+                <text class="way-desc">给开发者加鸡腿，获得 O 币</text>
+              </view>
+              <text class="way-badge tip-badge">暗号</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">👫</text>
+              <view class="way-detail">
+                <text class="way-name">邀请好友</text>
+                <text class="way-desc">邀请越多，奖励越高，最高 200 O 币</text>
+              </view>
+              <text class="way-badge invite-badge">裂变</text>
+            </view>
+          </view>
+
+          <!-- 满勤奖励条 -->
+          <view class="ocoin-streak-preview">
+            <text class="streak-preview-icon">🏆</text>
+            <text class="streak-preview-text">一周满勤可获 52 O 币</text>
+          </view>
+        </view>
+
+        <!-- 分隔线 -->
+        <view class="ocoin-guide-divider"></view>
+
+        <!-- 消费方式 -->
+        <view class="ocoin-section">
+          <view class="ocoin-section-label spend">
+            <text class="ocoin-section-dot spend-dot"></text>
+            <text>消费方式</text>
+          </view>
+
+          <view class="ocoin-ways">
+            <view class="ocoin-way-item">
+              <text class="way-icon">🤖</text>
+              <view class="way-detail">
+                <text class="way-name">AI 智能推荐</text>
+                <text class="way-desc">每日 10 次免费，超出 5 O 币/次</text>
+              </view>
+              <text class="way-badge spend-badge">超额</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">🏮</text>
+              <view class="way-detail">
+                <text class="way-name">城市菜单探索</text>
+                <text class="way-desc">每日 5 次免费，超出 10 O 币/次</text>
+              </view>
+              <text class="way-badge spend-badge">超额</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">🏠</text>
+              <view class="way-detail">
+                <text class="way-name">创建饭搭子房间</text>
+                <text class="way-desc">每次 10 O 币</text>
+              </view>
+              <text class="way-badge spend-badge">固定</text>
+            </view>
+          </view>
+
+          <view class="ocoin-free-hint">
+            <text>✨ 日常功能完全免费，O 币仅用于超额使用</text>
+          </view>
+        </view>
+      </view>
+
+    </view>
+
+    <!-- 邀请好友卡片 -->
+    <view class="invite-card">
+      <view class="invite-card-header">
+        <view class="invite-card-title">
+          <text>邀请好友赚 O 币</text>
+        </view>
+        <view class="invite-card-stats" wx:if="{{inviteStats.totalInvited > 0}}">
+          <text class="invite-stat-num">{{inviteStats.totalInvited}}</text>
+          <text class="invite-stat-label">已邀请</text>
+        </view>
+      </view>
+
+      <view class="invite-card-body">
+        <view class="invite-milestones">
+          <view class="milestone-item {{inviteStats.totalInvited >= 1 ? 'achieved' : ''}}">
+            <text class="milestone-count">1人</text>
+            <text class="milestone-reward">15币</text>
+          </view>
+          <view class="milestone-line {{inviteStats.totalInvited >= 1 ? 'achieved' : ''}}"></view>
+          <view class="milestone-item {{inviteStats.totalInvited >= 3 ? 'achieved' : ''}}">
+            <text class="milestone-count">3人</text>
+            <text class="milestone-reward">65币</text>
+          </view>
+          <view class="milestone-line {{inviteStats.totalInvited >= 3 ? 'achieved' : ''}}"></view>
+          <view class="milestone-item {{inviteStats.totalInvited >= 5 ? 'achieved' : ''}}">
+            <text class="milestone-count">5人</text>
+            <text class="milestone-reward">100币</text>
+          </view>
+          <view class="milestone-line {{inviteStats.totalInvited >= 5 ? 'achieved' : ''}}"></view>
+          <view class="milestone-item {{inviteStats.totalInvited >= 10 ? 'achieved' : ''}}">
+            <text class="milestone-count">10人</text>
+            <text class="milestone-reward">200币</text>
+          </view>
+        </view>
+
+        <view class="invite-progress-hint" wx:if="{{inviteStats.nextMilestone}}">
+          <text>再邀 {{inviteStats.nextMilestone.remaining}} 人可获得 +{{inviteStats.nextMilestone.totalReward - inviteStats.totalReward}} O 币</text>
+        </view>
+        <view class="invite-progress-hint" wx:elif="{{inviteStats.totalInvited >= 10}}">
+          <text>🎉 已达成所有里程碑！</text>
+        </view>
+      </view>
+
+      <button class="invite-share-btn" open-type="share">
+        <text>📨 邀请好友</text>
+      </button>
+    </view>
+        
+    <view class="ios-list-footer">每日签到赚 O 币，连续签到有加成。邀请好友可解锁更多奖励！</view>
+  </view>
+
   <!-- 交互设置 -->
   <view class="ios-list-group">
     <view class="ios-list-header">交互</view>
@@ -168,6 +355,23 @@
           <view class="ios-cell-title">数据洞察</view>
         </view>
         <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+      <!-- 饮食周报 -->
+      <view class="ios-cell ios-cell-access" bindtap="onOpenWeeklyReport">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">📋</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">饮食周报</view>
+          <view class="ios-cell-subtitle" wx:if="{{weeklyReportStatus === 'active'}}">已订阅 · 剩余{{weeklyReportDaysLeft}}天</view>
+          <view class="ios-cell-subtitle" wx:elif="{{weeklyReportStatus === 'paused'}}">已暂停 · 余额不足</view>
+          <view class="ios-cell-subtitle" wx:else>AI 分析你的饮食习惯</view>
+        </view>
+        <view class="ios-cell-ft">
+           <view class="unread-dot" wx:if="{{weeklyReportUnread > 0}}"></view>
            <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
         </view>
       </view>
@@ -377,7 +581,7 @@
         <text class="code-text" selectable="{{true}}" user-select="{{true}}">{{feedCode}}</text>
         <text class="code-copy {{feedCodeCopied ? 'copied' : ''}}" catchtap="onCopyFeedCode">{{feedCodeCopied ? '已复制' : '复制'}}</text>
       </view>
-      <view class="code-tip">💡 保存好暗号，后期凭此获得福利哦~</view>
+      <view class="code-tip">💡 保存好暗号，凭此充值 O币，解锁 AI 超额使用等福利！</view>
     </view>
     
     <!-- 关闭按钮 -->

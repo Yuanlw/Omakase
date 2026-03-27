@@ -9,6 +9,36 @@ cloud.init({
 const db = cloud.database();
 const _ = db.command;
 const roomsCollection = db.collection('rooms');
+const pointsCollection = db.collection('user_points');
+const transCollection = db.collection('point_transactions');
+const inviteRewardsCollection = db.collection('invite_rewards');
+
+// ==========================================
+// 邀请奖励配置
+// ==========================================
+const ROOM_CREATE_COST = 10;        // 创建房间扣费（超出免费额度后）
+const FREE_ROOM_LIMIT = 3;          // 免费房间数量
+const MAX_ACTIVE_ROOMS = 10;        // 最大同时存在的活跃房间数
+const DAILY_INVITE_REWARD_CAP = 30; // 每日邀请奖励上限
+const NEW_USER_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 新用户冷却 24h
+// 时长梯度奖励（降序排列，匹配第一个满足条件的）
+const REWARD_TIERS = [
+    { minMinutes: 30, reward: 20 },
+    { minMinutes: 10, reward: 20 },
+    { minMinutes: 3, reward: 10 },
+    { minMinutes: 1, reward: 5 },
+];
+
+// ==========================================
+// 红包配置
+// ==========================================
+const RED_PACKET_MIN_AMOUNT = 3;      // 红包最低总额
+const RED_PACKET_MAX_AMOUNT = 200;    // 红包最高总额
+const RED_PACKET_MIN_PER_PERSON = 1;  // 每人最低 1 O币
+const RED_PACKET_DAILY_LIMIT = 5;     // 每日发送上限
+const RED_PACKET_EXPIRE_MS = 60000;   // 红包过期时间 60 秒
+// 允许发红包的房间状态
+const RED_PACKET_ALLOWED_STATUSES = ['WAITING', 'MENU_SYNCED', 'VOTING', 'READY_TO_ROLL', 'VOTE_RESULT'];
 
 // ==========================================
 // 工具函数
@@ -45,6 +75,105 @@ async function generateUniqueCode() {
     return code;
 }
 
+/**
+ * 获取东八区日期字符串
+ */
+function getTodayStr() {
+    const now = new Date();
+    const offset = 8 * 60;
+    const local = new Date(now.getTime() + (offset - now.getTimezoneOffset()) * 60000);
+    return local.toISOString().split('T')[0];
+}
+
+/**
+ * 记录交易流水（容错，不阻塞主流程）
+ */
+async function recordTransaction(openid, type, source, amount, balanceAfter, desc) {
+    try {
+        await transCollection.add({
+            data: {
+                _openid: openid,
+                type,
+                source,
+                amount,
+                balanceAfter,
+                desc,
+                createdAt: db.serverDate()
+            }
+        });
+    } catch (err) {
+        console.error('[roomManager] recordTransaction error:', err);
+    }
+}
+
+/**
+ * 根据在房时长计算奖励金额
+ */
+function calculateRewardByDuration(stayMinutes) {
+    for (const tier of REWARD_TIERS) {
+        if (stayMinutes >= tier.minMinutes) {
+            return tier.reward;
+        }
+    }
+    return 0;
+}
+
+/**
+ * 加权随机选择 - 与首页摇奖逻辑等效
+ * 
+ * 规则（与首页 base-engine 对齐）：
+ * - 在 excludeIds（本轮短期排除）中的选项直接过滤
+ * - 在 recentResultIds（最近3轮历史）中的选项权重降为 0.1
+ * - 其余选项权重为 1.0
+ * - 使用加权随机（weightedRandomPick）
+ *
+ * @param {Array}  items          - 菜单项列表（需有 .id, .enabled, .weight 字段）
+ * @param {Array}  excludeIds     - 本轮已排除的 ID（短期记忆，来自"重新摇"逻辑）
+ * @param {Array}  recentResultIds - 最近几轮的结果 ID（跨轮历史，来自 room.recentResultIds）
+ * @returns {Object|null} 选中的菜单项
+ */
+function pickWithAntiRepeat(items, excludeIds = [], recentResultIds = []) {
+    // 第一步：过滤本轮已排除的选项（短期记忆）
+    const candidates = items.filter(item =>
+        item.enabled !== false && !excludeIds.includes(item.id)
+    );
+
+    if (candidates.length === 0) return null;
+
+    // 第二步：计算权重
+    // - 最近出现过：weight = 0.1（大幅降权，但不完全排除，保留惊喜感）
+    // - 其余：weight = item.weight || 1.0
+    const weighted = candidates.map(item => {
+        const baseWeight = (typeof item.weight === 'number' && item.weight > 0) ? item.weight : 1.0;
+        const penalized = recentResultIds.includes(item.id);
+        return {
+            item,
+            weight: penalized ? baseWeight * 0.1 : baseWeight
+        };
+    });
+
+    // 第三步：加权随机
+    const totalWeight = weighted.reduce((sum, w) => sum + w.weight, 0);
+    let rand = Math.random() * totalWeight;
+    for (const w of weighted) {
+        rand -= w.weight;
+        if (rand <= 0) return w.item;
+    }
+    // 保底
+    return weighted[weighted.length - 1].item;
+}
+
+/**
+ * 将最新摇奖结果写入房间历史记录（最多保留最近 3 条）
+ * @param {Array}  recentResultIds - 当前历史
+ * @param {string} newResultId     - 新结果 ID
+ * @returns {Array} 更新后的历史（最多 3 条）
+ */
+function pushRecentResult(recentResultIds = [], newResultId) {
+    const updated = [...recentResultIds, newResultId];
+    return updated.slice(-3); // 只保留最近 3 条
+}
+
 // ==========================================
 // Action Handlers
 // ==========================================
@@ -55,13 +184,70 @@ async function generateUniqueCode() {
 async function handleCreate(openid, data) {
     const { userInfo, roomName } = data;
 
+    // 1. 检查活跃房间数量
+    const activeRoomCount = await roomsCollection.where({
+        host_openid: openid,
+        status: _.neq('CLOSED')
+    }).count();
+
+    if (activeRoomCount.total >= MAX_ACTIVE_ROOMS) {
+        return {
+            success: false,
+            error: 'ROOM_LIMIT_REACHED',
+            message: `最多同时拥有 ${MAX_ACTIVE_ROOMS} 个房间`
+        };
+    }
+
+    // 2. 前 FREE_ROOM_LIMIT 个房间免费，超出后扣 O币
+    const needsPay = activeRoomCount.total >= FREE_ROOM_LIMIT;
+    let newBalance = null;
+
+    if (needsPay) {
+        const pointsRes = await pointsCollection
+            .where({ _openid: openid })
+            .limit(1)
+            .get();
+
+        const userPoints = pointsRes.data.length > 0 ? pointsRes.data[0] : null;
+        const currentBalance = userPoints ? (userPoints.balance || 0) : 0;
+
+        if (currentBalance < ROOM_CREATE_COST) {
+            return {
+                success: false,
+                error: 'INSUFFICIENT_POINTS',
+                message: `O币不足，需要 ${ROOM_CREATE_COST} O币，当前余额 ${currentBalance}`,
+                balance: currentBalance,
+                required: ROOM_CREATE_COST
+            };
+        }
+
+        // 扣除 O币
+        newBalance = currentBalance - ROOM_CREATE_COST;
+        const newTotalSpent = (userPoints.totalSpent || 0) + ROOM_CREATE_COST;
+
+        await pointsCollection.doc(userPoints._id).update({
+            data: {
+                balance: newBalance,
+                totalSpent: newTotalSpent,
+                updatedAt: db.serverDate()
+            }
+        });
+
+        // 记录扣费流水
+        await recordTransaction(
+            openid, 'spend', 'room_create', ROOM_CREATE_COST, newBalance,
+            `创建房间 -${ROOM_CREATE_COST} O币`
+        );
+    }
+
+    // 3. 创建房间
     const code = await generateUniqueCode();
     const now = db.serverDate();
 
     const roomData = {
         code: code,
-        roomName: roomName || '饭搭子房间', // 自定义房间名称
-        status: 'WAITING', // WAITING -> MENU_SYNCED -> ROLLING -> RESULT -> CLOSED
+        roomName: roomName || '饭搭子房间',
+        status: 'WAITING',
         host_openid: openid,
         members: [
             {
@@ -70,11 +256,12 @@ async function handleCreate(openid, data) {
                 avatarUrl: userInfo?.avatarUrl || '',
                 avatarSeed: userInfo?.avatarSeed || '',
                 isHost: true,
-                joinedAt: now
+                joinedAt: Date.now()  // 使用时间戳，便于计算时长
             }
         ],
-        menu: {}, // 房主同步菜单后填充，初始化为空对象避免更新错误
-        round: {}, // 当前轮次信息，初始化为空对象避免更新错误
+        rewardedMembers: [],  // 已领取奖励的成员 openid
+        menu: {},
+        round: {},
         created_at: now,
         updated_at: now
     };
@@ -84,7 +271,10 @@ async function handleCreate(openid, data) {
     return {
         success: true,
         roomId: res._id,
-        code: code
+        code: code,
+        pointsDeducted: needsPay ? ROOM_CREATE_COST : 0,
+        balance: newBalance,
+        isFree: !needsPay
     };
 }
 
@@ -132,7 +322,7 @@ async function handleJoin(openid, data) {
         avatarUrl: userInfo?.avatarUrl || '',
         avatarSeed: userInfo?.avatarSeed || '',
         isHost: false,
-        joinedAt: db.serverDate()
+        joinedAt: Date.now()  // 使用时间戳，便于计算在房时长
     };
 
     // 构建更新数据
@@ -211,18 +401,21 @@ async function handleStartRoll(openid, data) {
         return { success: false, error: 'NO_MENU', message: '请先同步菜单' };
     }
 
-    // 2. 过滤可选项
+    // 2. 过滤可选项（同时读取跨轮历史，用于去重权重）
     const availableItems = room.menu.items.filter(item =>
-        item.enabled !== false && !excludeIds.includes(item.id)
+        item.enabled !== false
     );
 
-    if (availableItems.length === 0) {
+    if (availableItems.filter(item => !excludeIds.includes(item.id)).length === 0) {
         return { success: false, error: 'NO_ITEMS', message: '没有可选项了' };
     }
 
-    // 3. 随机选择结果
-    const randomIndex = Math.floor(Math.random() * availableItems.length);
-    const targetItem = availableItems[randomIndex];
+    // 3. 加权随机选择（与首页 base-engine + decision 等效）
+    const recentResultIds = room.recentResultIds || [];
+    const targetItem = pickWithAntiRepeat(availableItems, excludeIds, recentResultIds);
+    if (!targetItem) {
+        return { success: false, error: 'NO_ITEMS', message: '没有可选项了' };
+    }
 
     // 4. 更新房间状态
     // 注意：round 可能是 null（旧数据），需要先删除再设置
@@ -244,11 +437,13 @@ async function handleStartRoll(openid, data) {
         console.log('[handleStartRoll] Remove round failed, continuing:', e.message);
     }
 
-    // 再设置新值
+    // 再设置新值（同步更新 recentResultIds，跨轮历史去重）
+    const updatedRecentIds = pushRecentResult(room.recentResultIds || [], targetItem.id);
     await roomsCollection.doc(roomId).update({
         data: {
             status: 'ROLLING',
             round: newRound,
+            recentResultIds: updatedRecentIds,
             updated_at: db.serverDate()
         }
     });
@@ -331,7 +526,6 @@ async function handleLeave(openid, data) {
     };
 
     // 非房主离开时，记录到 memberHistory 中（用于大厅显示历史房间）
-    // 房主不需要记录，因为房主可以通过 getMyRooms 查询自己创建的房间
     if (room.host_openid !== openid && leavingMember) {
         const historyEntry = {
             openid: openid,
@@ -344,7 +538,47 @@ async function handleLeave(openid, data) {
 
     // 如果房主离开，房间进入"暂停"状态，但不解散
     if (room.host_openid === openid) {
-        updateData.status = 'IDLE'; // 房间空置状态，可以重新进入
+        updateData.status = 'IDLE';
+    }
+
+    // === 邀请奖励：计算在房时长并记录待结算奖励 ===
+    // 仅非房主离开且未领过奖励时生效
+    if (room.host_openid !== openid && leavingMember) {
+        const rewardedMembers = room.rewardedMembers || [];
+        if (!rewardedMembers.includes(openid)) {
+            // 计算在房时长
+            const joinedAt = leavingMember.joinedAt || 0;
+            const stayMs = Date.now() - joinedAt;
+            const stayMinutes = Math.floor(stayMs / 60000);
+            const reward = calculateRewardByDuration(stayMinutes);
+
+            console.log('[handleLeave] Invite reward calc:', { openid, stayMinutes, reward });
+
+            if (reward > 0) {
+                // 写入待结算奖励记录
+                try {
+                    await inviteRewardsCollection.add({
+                        data: {
+                            roomId: roomId,
+                            hostOpenid: room.host_openid,
+                            joinerOpenid: openid,
+                            reward: reward,
+                            stayMinutes: stayMinutes,
+                            date: getTodayStr(),
+                            settled: false,
+                            settledAt: null,
+                            createdAt: db.serverDate()
+                        }
+                    });
+                    console.log('[handleLeave] Invite reward record created:', { reward, stayMinutes });
+                } catch (err) {
+                    console.error('[handleLeave] Failed to create invite reward:', err);
+                }
+
+                // 标记已记录奖励（防重复）
+                updateData.rewardedMembers = _.push(openid);
+            }
+        }
     }
 
     await roomsCollection.doc(roomId).update({ data: updateData });
@@ -549,7 +783,7 @@ async function handleRejoin(openid, data) {
             avatarUrl: userInfo?.avatarUrl || '',
             avatarSeed: userInfo?.avatarSeed || '',
             isHost: isHost,
-            joinedAt: db.serverDate()
+            joinedAt: Date.now()  // 使用时间戳，便于计算在房时长
         };
 
         const updateData = {
@@ -948,9 +1182,12 @@ async function handleInitiateRoll(openid, data) {
         return { success: false, error: 'NO_ITEMS', message: '没有可选项了' };
     }
 
-    // 3. 预先生成结果（但不暴露给客户端）
-    const randomIndex = Math.floor(Math.random() * availableItems.length);
-    const targetItem = availableItems[randomIndex];
+    // 3. 加权随机选择（与首页 base-engine + decision 等效）
+    const recentResultIds = room.recentResultIds || [];
+    const targetItem = pickWithAntiRepeat(availableItems, excludeIds, recentResultIds);
+    if (!targetItem) {
+        return { success: false, error: 'NO_ITEMS', message: '没有可选项了' };
+    }
 
     // 4. 初始化准备状态
     const rollReady = {};
@@ -979,13 +1216,15 @@ async function handleInitiateRoll(openid, data) {
         console.log('[handleInitiateRoll] Remove round failed, continuing:', e.message);
     }
 
-    // 更新状态
+    // 更新状态（同步更新 recentResultIds，跨轮历史去重）
+    const updatedRecentIds = pushRecentResult(room.recentResultIds || [], targetItem.id);
     await roomsCollection.doc(roomId).update({
         data: {
             status: 'READY_TO_ROLL',
             round: newRound,
             rollReady: rollReady,
             rollConfig: rollConfig,
+            recentResultIds: updatedRecentIds,
             updated_at: db.serverDate()
         }
     });
@@ -1091,6 +1330,399 @@ async function handleCheckAndTriggerRoll(openid, data) {
 
 
 // ==========================================
+// 红包相关 Handlers
+// ==========================================
+
+/**
+ * 发红包
+ * @param {string} openid - 发送者
+ * @param {Object} data - { roomId, totalAmount, count, type('lucky'|'equal'), message }
+ */
+async function handleSendRedPacket(openid, data) {
+    const { roomId, totalAmount, count, type = 'lucky', message = '' } = data;
+
+    // 1. 参数校验
+    if (!totalAmount || totalAmount < RED_PACKET_MIN_AMOUNT) {
+        return { success: false, error: 'INVALID_AMOUNT', message: `红包金额不能少于 ${RED_PACKET_MIN_AMOUNT} O币` };
+    }
+    if (totalAmount > RED_PACKET_MAX_AMOUNT) {
+        return { success: false, error: 'AMOUNT_TOO_LARGE', message: `红包金额不能超过 ${RED_PACKET_MAX_AMOUNT} O币` };
+    }
+    if (!count || count < 1) {
+        return { success: false, error: 'INVALID_COUNT', message: '红包份数至少为 1' };
+    }
+    if (totalAmount < count * RED_PACKET_MIN_PER_PERSON) {
+        return { success: false, error: 'AMOUNT_TOO_LOW', message: `每人至少 ${RED_PACKET_MIN_PER_PERSON} O币，请增加总金额` };
+    }
+    if (!['lucky', 'equal'].includes(type)) {
+        return { success: false, error: 'INVALID_TYPE', message: '红包类型无效' };
+    }
+
+    // 2. 获取房间信息
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 3. 检查房间状态
+    if (!RED_PACKET_ALLOWED_STATUSES.includes(room.status)) {
+        return { success: false, error: 'INVALID_STATUS', message: '当前房间状态不能发红包' };
+    }
+
+    // 4. 检查用户是否在房间中
+    const sender = room.members.find(m => m.openid === openid);
+    if (!sender) {
+        return { success: false, error: 'NOT_IN_ROOM', message: '你不在房间中' };
+    }
+
+    // 5. 检查今日发送次数
+    const today = getTodayStr();
+    const existingRedPackets = room.redPackets || [];
+    const todaySentCount = existingRedPackets.filter(
+        rp => rp.senderOpenid === openid && rp.date === today
+    ).length;
+    if (todaySentCount >= RED_PACKET_DAILY_LIMIT) {
+        return { success: false, error: 'DAILY_LIMIT', message: `今日已发 ${RED_PACKET_DAILY_LIMIT} 个红包，明天再来吧` };
+    }
+
+    // 6. 检查是否有未完成的活跃红包
+    const now = Date.now();
+    const hasActiveRedPacket = existingRedPackets.some(
+        rp => rp.status === 'active' && now < rp.expiresAt
+    );
+    if (hasActiveRedPacket) {
+        return { success: false, error: 'ACTIVE_EXISTS', message: '上一个红包还没抢完呢' };
+    }
+
+    // 7. 扣除 O 币
+    const pointsRes = await pointsCollection
+        .where({ _openid: openid })
+        .limit(1)
+        .get();
+    const userPoints = pointsRes.data.length > 0 ? pointsRes.data[0] : null;
+    const currentBalance = userPoints ? (userPoints.balance || 0) : 0;
+
+    if (currentBalance < totalAmount) {
+        return {
+            success: false,
+            error: 'INSUFFICIENT_POINTS',
+            message: `O币不足，需要 ${totalAmount} O币，当前余额 ${currentBalance}`,
+            balance: currentBalance
+        };
+    }
+
+    const newBalance = currentBalance - totalAmount;
+    await pointsCollection.doc(userPoints._id).update({
+        data: {
+            balance: newBalance,
+            totalSpent: (userPoints.totalSpent || 0) + totalAmount,
+            updatedAt: db.serverDate()
+        }
+    });
+    await recordTransaction(openid, 'spend', 'red_packet_send', totalAmount, newBalance, `发红包 -${totalAmount} O币`);
+
+    // 8. 生成红包数据
+    const rpId = 'rp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
+    const redPacket = {
+        id: rpId,
+        senderOpenid: openid,
+        senderNickname: sender.nickname || '饭搭子',
+        senderAvatar: sender.avatarUrl || '',
+        senderAvatarSeed: sender.avatarSeed || '',
+        type: type,
+        totalAmount: totalAmount,
+        count: count,
+        remaining: count,
+        remainingAmount: totalAmount,
+        message: message,
+        grabbed: [],
+        createdAt: now,
+        expiresAt: now + RED_PACKET_EXPIRE_MS,
+        date: today,
+        status: 'active'
+    };
+
+    // 9. 写入房间数据 + 暂停倒计时
+    const updateData = {
+        redPackets: _.push(redPacket),
+        updated_at: db.serverDate()
+    };
+
+    // 暂停当前倒计时（如果在投票/准备摇奖状态）
+    if (room.status === 'VOTING' && !room.voteConfig?.pausedAt) {
+        updateData['voteConfig.pausedAt'] = now;
+    } else if (room.status === 'READY_TO_ROLL' && !room.rollConfig?.pausedAt) {
+        updateData['rollConfig.pausedAt'] = now;
+    }
+
+    await roomsCollection.doc(roomId).update({ data: updateData });
+
+    return {
+        success: true,
+        redPacketId: rpId,
+        balance: newBalance,
+        message: '红包发送成功！'
+    };
+}
+
+/**
+ * 抢红包
+ * @param {string} openid - 抢红包的用户
+ * @param {Object} data - { roomId, redPacketId }
+ */
+async function handleGrabRedPacket(openid, data) {
+    const { roomId, redPacketId } = data;
+
+    // 1. 获取房间
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    // 2. 检查用户是否在房间中
+    const grabber = room.members.find(m => m.openid === openid);
+    if (!grabber) {
+        return { success: false, error: 'NOT_IN_ROOM', message: '你不在房间中' };
+    }
+
+    // 3. 找到红包
+    const redPackets = room.redPackets || [];
+    const rpIndex = redPackets.findIndex(rp => rp.id === redPacketId);
+    if (rpIndex === -1) {
+        return { success: false, error: 'NOT_FOUND', message: '红包不存在' };
+    }
+
+    const rp = { ...redPackets[rpIndex] };
+
+    // 4. 检查红包状态
+    const now = Date.now();
+    if (rp.status !== 'active') {
+        return { success: false, error: 'FINISHED', message: '红包已抢完' };
+    }
+
+    // 5. 检查是否过期
+    if (now >= rp.expiresAt) {
+        // 触发过期处理
+        await handleRedPacketExpire(roomId, room, rpIndex, rp);
+        return { success: false, error: 'EXPIRED', message: '红包已过期' };
+    }
+
+    // 6. 检查是否已经抢过
+    if (rp.grabbed.some(g => g.openid === openid)) {
+        return { success: false, error: 'ALREADY_GRABBED', message: '你已经抢过了' };
+    }
+
+    // 7. 检查是否还有剩余
+    if (rp.remaining <= 0) {
+        return { success: false, error: 'EMPTY', message: '红包已抢完' };
+    }
+
+    // 8. 计算分配金额
+    let amount = 0;
+    if (rp.remaining === 1) {
+        // 最后一份，拿走所有剩余
+        amount = rp.remainingAmount;
+    } else if (rp.type === 'equal') {
+        // 平均分：整除，最后一份取余
+        amount = Math.floor(rp.totalAmount / rp.count);
+        // 确保至少 1
+        amount = Math.max(amount, RED_PACKET_MIN_PER_PERSON);
+    } else {
+        // 拼手气：二倍均值法
+        const avg = rp.remainingAmount / rp.remaining;
+        const maxRand = Math.floor(avg * 2);
+        amount = Math.max(RED_PACKET_MIN_PER_PERSON, Math.floor(Math.random() * maxRand));
+        // 确保剩余份额每人至少 1
+        const afterRemaining = rp.remainingAmount - amount;
+        const afterCount = rp.remaining - 1;
+        if (afterCount > 0 && afterRemaining < afterCount * RED_PACKET_MIN_PER_PERSON) {
+            amount = rp.remainingAmount - afterCount * RED_PACKET_MIN_PER_PERSON;
+        }
+        amount = Math.max(RED_PACKET_MIN_PER_PERSON, amount);
+    }
+
+    // 9. 给用户加 O 币
+    const pointsRes = await pointsCollection
+        .where({ _openid: openid })
+        .limit(1)
+        .get();
+
+    let newBalance = amount;
+    if (pointsRes.data.length > 0) {
+        const up = pointsRes.data[0];
+        newBalance = (up.balance || 0) + amount;
+        await pointsCollection.doc(up._id).update({
+            data: {
+                balance: newBalance,
+                totalEarned: (up.totalEarned || 0) + amount,
+                updatedAt: db.serverDate()
+            }
+        });
+    } else {
+        // 用户还没有 user_points 记录，创建一个
+        await pointsCollection.add({
+            data: {
+                _openid: openid,
+                balance: amount,
+                totalEarned: amount,
+                totalSpent: 0,
+                checkInStreak: 0,
+                lastCheckIn: '',
+                createdAt: db.serverDate(),
+                updatedAt: db.serverDate()
+            }
+        });
+    }
+    await recordTransaction(openid, 'earn', 'red_packet_grab', amount, newBalance,
+        `抢到${rp.senderNickname}的红包 +${amount} O币`);
+
+    // 10. 更新红包数据
+    const grabRecord = {
+        openid: openid,
+        nickname: grabber.nickname || '饭搭子',
+        avatar: grabber.avatarUrl || '',
+        avatarSeed: grabber.avatarSeed || '',
+        amount: amount,
+        grabbedAt: now
+    };
+
+    const newRemaining = rp.remaining - 1;
+    const newRemainingAmount = rp.remainingAmount - amount;
+    const isFinished = newRemaining <= 0;
+
+    // 构建更新
+    const updateData = {
+        updated_at: db.serverDate()
+    };
+    updateData[`redPackets.${rpIndex}.remaining`] = newRemaining;
+    updateData[`redPackets.${rpIndex}.remainingAmount`] = newRemainingAmount;
+    updateData[`redPackets.${rpIndex}.grabbed`] = _.push(grabRecord);
+
+    if (isFinished) {
+        updateData[`redPackets.${rpIndex}.status`] = 'finished';
+
+        // 恢复倒计时
+        if (room.status === 'VOTING' && room.voteConfig?.pausedAt) {
+            const pausedDuration = now - room.voteConfig.pausedAt;
+            const newStartTime = (room.voteConfig.startTime || 0) + pausedDuration;
+            updateData['voteConfig.startTime'] = newStartTime;
+            updateData['voteConfig.pausedAt'] = _.remove;
+        } else if (room.status === 'READY_TO_ROLL' && room.rollConfig?.pausedAt) {
+            const pausedDuration = now - room.rollConfig.pausedAt;
+            const newStartTime = (room.rollConfig.startTime || 0) + pausedDuration;
+            updateData['rollConfig.startTime'] = newStartTime;
+            updateData['rollConfig.pausedAt'] = _.remove;
+        }
+    }
+
+    await roomsCollection.doc(roomId).update({ data: updateData });
+
+    return {
+        success: true,
+        amount: amount,
+        isFinished: isFinished,
+        balance: newBalance,
+        message: `抢到 ${amount} O币！`
+    };
+}
+
+/**
+ * 处理红包过期（内部函数）
+ */
+async function handleRedPacketExpire(roomId, room, rpIndex, rp) {
+    try {
+        const refundAmount = rp.remainingAmount;
+        const now = Date.now();
+
+        // 退回剩余金额给发送者
+        if (refundAmount > 0) {
+            const pointsRes = await pointsCollection
+                .where({ _openid: rp.senderOpenid })
+                .limit(1)
+                .get();
+
+            if (pointsRes.data.length > 0) {
+                const up = pointsRes.data[0];
+                const newBalance = (up.balance || 0) + refundAmount;
+                await pointsCollection.doc(up._id).update({
+                    data: {
+                        balance: newBalance,
+                        totalEarned: (up.totalEarned || 0) + refundAmount,
+                        updatedAt: db.serverDate()
+                    }
+                });
+                await recordTransaction(rp.senderOpenid, 'earn', 'red_packet_refund', refundAmount, newBalance,
+                    `红包过期退回 +${refundAmount} O币`);
+            }
+        }
+
+        // 更新红包状态
+        const updateData = {
+            updated_at: db.serverDate()
+        };
+        updateData[`redPackets.${rpIndex}.status`] = 'expired';
+        updateData[`redPackets.${rpIndex}.remaining`] = 0;
+        updateData[`redPackets.${rpIndex}.remainingAmount`] = 0;
+
+        // 恢复倒计时
+        if (room.status === 'VOTING' && room.voteConfig?.pausedAt) {
+            const pausedDuration = now - room.voteConfig.pausedAt;
+            const newStartTime = (room.voteConfig.startTime || 0) + pausedDuration;
+            updateData['voteConfig.startTime'] = newStartTime;
+            updateData['voteConfig.pausedAt'] = _.remove;
+        } else if (room.status === 'READY_TO_ROLL' && room.rollConfig?.pausedAt) {
+            const pausedDuration = now - room.rollConfig.pausedAt;
+            const newStartTime = (room.rollConfig.startTime || 0) + pausedDuration;
+            updateData['rollConfig.startTime'] = newStartTime;
+            updateData['rollConfig.pausedAt'] = _.remove;
+        }
+
+        await roomsCollection.doc(roomId).update({ data: updateData });
+        console.log('[roomManager] Red packet expired, refunded:', { rpId: rp.id, refundAmount });
+    } catch (err) {
+        console.error('[roomManager] handleRedPacketExpire error:', err);
+    }
+}
+
+/**
+ * 获取红包详情
+ * @param {string} openid
+ * @param {Object} data - { roomId, redPacketId }
+ */
+async function handleGetRedPacketDetail(openid, data) {
+    const { roomId, redPacketId } = data;
+
+    const roomRes = await roomsCollection.doc(roomId).get();
+    const room = roomRes.data;
+
+    const redPackets = room.redPackets || [];
+    const rp = redPackets.find(r => r.id === redPacketId);
+    if (!rp) {
+        return { success: false, error: 'NOT_FOUND', message: '红包不存在' };
+    }
+
+    // 找出手气最佳
+    let bestLuck = null;
+    if (rp.grabbed && rp.grabbed.length > 0) {
+        bestLuck = rp.grabbed.reduce((best, g) => g.amount > best.amount ? g : best, rp.grabbed[0]);
+    }
+
+    return {
+        success: true,
+        redPacket: {
+            id: rp.id,
+            senderNickname: rp.senderNickname,
+            senderAvatar: rp.senderAvatar,
+            senderAvatarSeed: rp.senderAvatarSeed,
+            type: rp.type,
+            totalAmount: rp.totalAmount,
+            count: rp.count,
+            remaining: rp.remaining,
+            message: rp.message,
+            grabbed: rp.grabbed,
+            status: rp.status,
+            bestLuck: bestLuck
+        }
+    };
+}
+
+// ==========================================
 // 主入口
 // ==========================================
 exports.main = async (event, context) => {
@@ -1148,6 +1780,13 @@ exports.main = async (event, context) => {
                 return await handleConfirmReady(openid, data || {});
             case 'checkAndTriggerRoll':
                 return await handleCheckAndTriggerRoll(openid, data || {});
+            // 红包相关 actions
+            case 'sendRedPacket':
+                return await handleSendRedPacket(openid, data || {});
+            case 'grabRedPacket':
+                return await handleGrabRedPacket(openid, data || {});
+            case 'getRedPacketDetail':
+                return await handleGetRedPacketDetail(openid, data || {});
             default:
                 return { success: false, error: 'UNKNOWN_ACTION', message: `未知操作: ${action}` };
         }

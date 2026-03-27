@@ -57,10 +57,36 @@ class HistoryManager {
             }
 
             wx.setStorageSync(this.STORAGE_KEY, history);
+
+            // 异步同步到云端（不阻塞主流程）
+            this._syncToCloud(record);
+
             return record;
         } catch (e) {
             console.error('Failed to save history:', e);
             return null;
+        }
+    }
+
+    /**
+     * 异步同步单条记录到云端
+     * @param {Object} record
+     */
+    _syncToCloud(record) {
+        try {
+            wx.cloud.callFunction({
+                name: 'subscriptionManager',
+                data: {
+                    action: 'syncHistory',
+                    records: [record]
+                }
+            }).then(() => {
+                console.log('[History] Synced to cloud:', record.name);
+            }).catch(err => {
+                console.warn('[History] Cloud sync failed:', err);
+            });
+        } catch (e) {
+            // 静默失败，不影响主流程
         }
     }
 

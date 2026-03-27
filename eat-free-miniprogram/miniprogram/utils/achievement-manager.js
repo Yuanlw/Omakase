@@ -11,6 +11,7 @@ const ACHIEVEMENTS = {
         name: '初次决定',
         description: '完成第一次美食选择',
         icon: '🎰',
+        reward: 10,
         condition: (stats) => stats.totalDecisions >= 1
     },
 
@@ -20,6 +21,7 @@ const ACHIEVEMENTS = {
         name: '美食探索者',
         description: '累计尝试 10 种不同选项',
         icon: '🧭',
+        reward: 15,
         condition: (stats) => stats.uniqueItems >= 10
     },
     explorer_30: {
@@ -27,6 +29,7 @@ const ACHIEVEMENTS = {
         name: '美食冒险家',
         description: '累计尝试 30 种不同选项',
         icon: '🌍',
+        reward: 30,
         condition: (stats) => stats.uniqueItems >= 30
     },
     explorer_50: {
@@ -34,6 +37,7 @@ const ACHIEVEMENTS = {
         name: '美食博主',
         description: '累计尝试 50 种不同选项',
         icon: '⭐',
+        reward: 50,
         condition: (stats) => stats.uniqueItems >= 50
     },
 
@@ -43,6 +47,7 @@ const ACHIEVEMENTS = {
         name: '规律饮食',
         description: '连续 7 天使用',
         icon: '📅',
+        reward: 20,
         condition: (stats) => stats.consecutiveDays >= 7
     },
     regular_30: {
@@ -50,6 +55,7 @@ const ACHIEVEMENTS = {
         name: '饮食达人',
         description: '连续 30 天使用',
         icon: '🏆',
+        reward: 80,
         condition: (stats) => stats.consecutiveDays >= 30
     },
 
@@ -59,6 +65,7 @@ const ACHIEVEMENTS = {
         name: '选择困难症',
         description: '单次连续换一个 5 次',
         icon: '🤔',
+        reward: 5,
         condition: (stats) => stats.maxRerollsInSession >= 5
     },
     indecisive_10: {
@@ -66,6 +73,7 @@ const ACHIEVEMENTS = {
         name: '选择困难症晚期',
         description: '单次连续换一个 10 次',
         icon: '😵',
+        reward: 10,
         condition: (stats) => stats.maxRerollsInSession >= 10
     },
 
@@ -75,6 +83,7 @@ const ACHIEVEMENTS = {
         name: '分享达人',
         description: '分享 3 次',
         icon: '📤',
+        reward: 10,
         condition: (stats) => stats.shareCount >= 3
     },
     sharer_10: {
@@ -82,6 +91,7 @@ const ACHIEVEMENTS = {
         name: '安利专家',
         description: '分享 10 次',
         icon: '📸',
+        reward: 25,
         condition: (stats) => stats.shareCount >= 10
     },
 
@@ -91,6 +101,7 @@ const ACHIEVEMENTS = {
         name: '夜猫子',
         description: '凌晨 2-5 点使用',
         icon: '🦉',
+        reward: 8,
         condition: (stats) => stats.lateNightUse
     },
     early_bird: {
@@ -98,6 +109,7 @@ const ACHIEVEMENTS = {
         name: '早起鸟',
         description: '早晨 5-7 点使用',
         icon: '🐦',
+        reward: 8,
         condition: (stats) => stats.earlyMorningUse
     }
 };
@@ -157,8 +169,42 @@ class AchievementManager {
         unlocked.push(achievementId);
         wx.setStorageSync(this.STORAGE_KEY, unlocked);
 
-        console.log(`[Achievement] Unlocked: ${achievementId}`);
-        return ACHIEVEMENTS[achievementId];
+        const achievement = ACHIEVEMENTS[achievementId];
+        console.log(`[Achievement] Unlocked: ${achievementId}, reward: ${achievement.reward}`);
+
+        // 异步发放 O 币奖励（不阻塞主流程）
+        if (achievement.reward > 0) {
+            this._claimReward(achievementId, achievement.reward, achievement.name);
+        }
+
+        return achievement;
+    }
+
+    /**
+     * 异步调用云函数发放成就奖励 O 币
+     * @param {string} achievementId
+     * @param {number} reward
+     * @param {string} name
+     */
+    async _claimReward(achievementId, reward, name) {
+        try {
+            const res = await wx.cloud.callFunction({
+                name: 'pointsManager',
+                data: {
+                    action: 'claimAchievementReward',
+                    achievementId,
+                    reward,
+                    achievementName: name
+                }
+            });
+            if (res.result && res.result.success) {
+                console.log(`[Achievement] Reward claimed: ${achievementId} +${reward} O币`);
+            } else {
+                console.warn(`[Achievement] Reward claim failed:`, res.result);
+            }
+        } catch (err) {
+            console.error(`[Achievement] Reward claim error:`, err);
+        }
     }
 
     /**
@@ -285,8 +331,9 @@ class AchievementManager {
      * @param {Object} achievement 
      */
     showUnlockToast(achievement) {
+        const rewardText = achievement.reward ? ` +${achievement.reward} O币` : '';
         wx.showToast({
-            title: `🎉 ${achievement.icon} ${achievement.name}`,
+            title: `🎉 ${achievement.icon} ${achievement.name}${rewardText}`,
             icon: 'none',
             duration: 2500
         });

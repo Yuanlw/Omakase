@@ -9,7 +9,9 @@
     "pages/achievements/achievements",
     "pages/stats/stats",
     "pages/multi-lobby/multi-lobby",
-    "pages/multi-room/multi-room"
+    "pages/multi-room/multi-room",
+    "pages/transactions/transactions",
+    "pages/weekly-report/weekly-report"
   ],
   "window": {
     "backgroundTextStyle": "dark",

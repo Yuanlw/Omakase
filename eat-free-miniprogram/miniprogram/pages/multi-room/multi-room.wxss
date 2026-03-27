@@ -956,3 +956,461 @@
     transform: scale(0.98);
     opacity: 0.9;
 }
+
+/* ==========================================
+   🧧 红包相关样式
+   ========================================== */
+
+/* 红包入口按钮 */
+.rp-entry-btn {
+    font-size: 44rpx;
+    width: 72rpx;
+    height: 72rpx;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #FF4444, #FF6B6B);
+    box-shadow: 0 4rpx 16rpx rgba(255, 68, 68, 0.3);
+    position: absolute;
+    right: 32rpx;
+    transition: all 0.2s;
+}
+
+.rp-entry-btn:active {
+    transform: scale(0.92);
+}
+
+.secondary-actions {
+    position: relative;
+}
+
+/* 活跃红包卡片 */
+.rp-card-wrap {
+    width: 100%;
+    margin-top: 32rpx;
+    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes slideUp {
+    0% { transform: translateY(40rpx); opacity: 0; }
+    100% { transform: translateY(0); opacity: 1; }
+}
+
+.rp-card {
+    display: flex;
+    align-items: center;
+    background: linear-gradient(135deg, #FF4444 0%, #E53333 100%);
+    border-radius: 24rpx;
+    padding: 24rpx;
+    box-shadow: 0 8rpx 32rpx rgba(255, 68, 68, 0.3);
+    transition: all 0.3s;
+}
+
+.rp-card.finished {
+    opacity: 0.6;
+    box-shadow: none;
+}
+
+.rp-card.active {
+    animation: rpPulse 2s infinite;
+}
+
+@keyframes rpPulse {
+    0%, 100% { box-shadow: 0 8rpx 32rpx rgba(255, 68, 68, 0.3); }
+    50% { box-shadow: 0 8rpx 48rpx rgba(255, 68, 68, 0.5); }
+}
+
+.rp-card-left {
+    margin-right: 20rpx;
+}
+
+.rp-emoji {
+    font-size: 56rpx;
+}
+
+.rp-card-body {
+    flex: 1;
+}
+
+.rp-sender {
+    font-size: 28rpx;
+    font-weight: 600;
+    color: #FFFFFF;
+    margin-bottom: 4rpx;
+}
+
+.rp-message {
+    font-size: 24rpx;
+    color: rgba(255, 255, 255, 0.8);
+    margin-bottom: 8rpx;
+}
+
+.rp-type-tag {
+    display: inline-block;
+    font-size: 20rpx;
+    color: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.2);
+    padding: 4rpx 12rpx;
+    border-radius: 8rpx;
+}
+
+.rp-card-action {
+    margin-left: 16rpx;
+}
+
+.rp-grab-btn {
+    font-size: 28rpx;
+    font-weight: 700;
+    color: #FF4444;
+    background: #FFFFFF;
+    padding: 16rpx 28rpx;
+    border-radius: 40rpx;
+    box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
+}
+
+.rp-pause-tip {
+    text-align: center;
+    font-size: 22rpx;
+    color: #FF9500;
+    margin-top: 12rpx;
+    animation: pulse 1.5s infinite;
+}
+
+/* 通用弹窗遮罩 */
+.rp-modal-mask {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    animation: fadeIn 0.2s ease;
+}
+
+/* 发红包弹窗 */
+.rp-modal {
+    width: 85%;
+    max-width: 640rpx;
+    background: #FFFFFF;
+    border-radius: 32rpx;
+    padding: 40rpx;
+    animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    max-height: 85vh;
+    overflow-y: auto;
+}
+
+.rp-modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32rpx;
+}
+
+.rp-modal-title {
+    font-size: 36rpx;
+    font-weight: 700;
+    color: #1f1f1f;
+}
+
+.rp-modal-close {
+    font-size: 44rpx;
+    color: #999;
+    width: 60rpx;
+    height: 60rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rp-form-section {
+    margin-bottom: 28rpx;
+}
+
+.rp-form-label {
+    font-size: 26rpx;
+    color: #666;
+    margin-bottom: 12rpx;
+    font-weight: 500;
+}
+
+/* 类型标签页 */
+.rp-type-tabs {
+    display: flex;
+    gap: 16rpx;
+}
+
+.rp-type-tab {
+    flex: 1;
+    text-align: center;
+    padding: 20rpx;
+    border-radius: 20rpx;
+    font-size: 28rpx;
+    font-weight: 600;
+    background: #F5F5F5;
+    color: #666;
+    transition: all 0.2s;
+}
+
+.rp-type-tab.active {
+    background: linear-gradient(135deg, #FF4444, #FF6B6B);
+    color: #FFFFFF;
+    box-shadow: 0 4rpx 16rpx rgba(255, 68, 68, 0.3);
+}
+
+/* 输入行 */
+.rp-input-row {
+    display: flex;
+    align-items: center;
+    background: #F7F8FA;
+    border-radius: 16rpx;
+    overflow: hidden;
+}
+
+.rp-input {
+    flex: 1;
+    height: 88rpx;
+    padding: 0 24rpx;
+    font-size: 32rpx;
+    font-weight: 600;
+    color: #333;
+}
+
+.rp-input-unit {
+    padding: 0 24rpx;
+    font-size: 28rpx;
+    color: #999;
+}
+
+/* 祝福语标签 */
+.rp-msg-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12rpx;
+}
+
+.rp-msg-tag {
+    padding: 12rpx 20rpx;
+    border-radius: 200rpx;
+    font-size: 24rpx;
+    color: #666;
+    background: #F5F5F5;
+    transition: all 0.2s;
+}
+
+.rp-msg-tag.active {
+    background: #FFF0F0;
+    color: #FF4444;
+    border: 1rpx solid rgba(255, 68, 68, 0.2);
+}
+
+/* 底部 */
+.rp-form-footer {
+    margin-top: 32rpx;
+}
+
+.rp-balance-info {
+    text-align: center;
+    font-size: 24rpx;
+    color: #999;
+    margin-bottom: 16rpx;
+}
+
+.rp-send-btn {
+    width: 100% !important;
+    height: 96rpx !important;
+    border-radius: 48rpx !important;
+    background: linear-gradient(135deg, #FF4444, #FF6B6B) !important;
+    color: #FFFFFF !important;
+    font-size: 32rpx !important;
+    font-weight: 600 !important;
+    border: none !important;
+    box-shadow: 0 8rpx 24rpx rgba(255, 68, 68, 0.3) !important;
+    line-height: 96rpx !important;
+    padding: 0 !important;
+}
+
+.rp-send-btn[disabled] {
+    opacity: 0.5 !important;
+    box-shadow: none !important;
+}
+
+/* 余额不足提示 */
+.rp-balance-info.insufficient {
+    color: #FF4444;
+    font-weight: 500;
+}
+
+.rp-insufficient-tip {
+    color: #FF4444;
+    font-weight: 600;
+}
+
+.rp-send-btn.insufficient {
+    background: #CCCCCC !important;
+    box-shadow: none !important;
+}
+
+/* 抢红包结果弹窗 */
+.rp-grab-modal {
+    width: 70%;
+    max-width: 520rpx;
+    background: linear-gradient(180deg, #FF4444 0%, #D32F2F 100%);
+    border-radius: 32rpx;
+    padding: 60rpx 40rpx;
+    text-align: center;
+    animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.rp-grab-header {
+    margin-bottom: 32rpx;
+}
+
+.rp-grab-emoji {
+    font-size: 80rpx;
+    margin-bottom: 12rpx;
+}
+
+.rp-grab-title {
+    font-size: 32rpx;
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: 600;
+}
+
+.rp-grab-amount {
+    margin-bottom: 40rpx;
+}
+
+.rp-amount-num {
+    font-size: 96rpx;
+    font-weight: 800;
+    color: #FFD700;
+    text-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.2);
+    animation: amountBounce 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes amountBounce {
+    0% { transform: scale(0.3); opacity: 0; }
+    60% { transform: scale(1.1); }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+.rp-amount-unit {
+    font-size: 28rpx;
+    color: rgba(255, 215, 0, 0.8);
+    margin-left: 8rpx;
+}
+
+.rp-grab-actions {
+    margin-top: 16rpx;
+}
+
+.rp-detail-btn {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #FFFFFF !important;
+    border: 1rpx solid rgba(255, 255, 255, 0.3) !important;
+    border-radius: 40rpx !important;
+    font-size: 28rpx !important;
+    padding: 0 32rpx !important;
+    height: 72rpx !important;
+    line-height: 72rpx !important;
+}
+
+/* 红包详情弹窗 */
+.rp-detail-modal {
+    width: 85%;
+    max-width: 640rpx;
+    background: #FFFFFF;
+    border-radius: 32rpx;
+    overflow: hidden;
+    animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    max-height: 75vh;
+}
+
+.rp-detail-header {
+    background: linear-gradient(135deg, #FF4444 0%, #D32F2F 100%);
+    padding: 40rpx 32rpx;
+    text-align: center;
+    position: relative;
+}
+
+.rp-detail-sender {
+    font-size: 30rpx;
+    font-weight: 600;
+    color: #FFFFFF;
+    margin-bottom: 8rpx;
+}
+
+.rp-detail-msg {
+    font-size: 24rpx;
+    color: rgba(255, 255, 255, 0.8);
+    margin-bottom: 16rpx;
+}
+
+.rp-detail-total {
+    font-size: 22rpx;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.rp-detail-type {
+    margin-left: 12rpx;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 4rpx 12rpx;
+    border-radius: 8rpx;
+}
+
+.rp-detail-list {
+    max-height: 520rpx;
+    padding: 16rpx 0;
+}
+
+.rp-detail-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20rpx 32rpx;
+    border-bottom: 1rpx solid #F5F5F5;
+}
+
+.rp-detail-item:last-child {
+    border-bottom: none;
+}
+
+.rp-detail-item-left {
+    flex: 1;
+}
+
+.rp-detail-name {
+    font-size: 28rpx;
+    color: #333;
+    font-weight: 500;
+}
+
+.rp-detail-item-right {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+}
+
+.rp-detail-amount {
+    font-size: 28rpx;
+    font-weight: 600;
+    color: #FF4444;
+}
+
+.rp-best-luck {
+    font-size: 22rpx;
+    color: #FF9500;
+    background: #FFF8E6;
+    padding: 4rpx 12rpx;
+    border-radius: 8rpx;
+    font-weight: 600;
+}
+
+.rp-detail-empty {
+    text-align: center;
+    font-size: 24rpx;
+    color: #999;
+    padding: 32rpx 0;
+}

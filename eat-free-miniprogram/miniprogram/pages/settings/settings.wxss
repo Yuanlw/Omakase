@@ -111,6 +111,22 @@
   opacity: 0.3;
 }
 
+/* 未读红点 */
+.unread-dot {
+  width: 16rpx;
+  height: 16rpx;
+  background: #FF3B30;
+  border-radius: 50%;
+  margin-right: 12rpx;
+}
+
+/* 副标题 */
+.ios-cell-subtitle {
+  font-size: 22rpx;
+  color: var(--text-light);
+  margin-top: 4rpx;
+}
+
 /* Switch Sizing - Match Edit Page */
 .ios-cell-action switch {
   transform: scale(0.7);
@@ -973,3 +989,412 @@
 }
 
 .guide-btn-skip::after { border: none; }
+
+/* ===== O 币余额卡片 ===== */
+.ocoin-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32rpx 36rpx;
+  background: var(--bg-white);
+}
+
+.ocoin-info {
+  flex: 1;
+}
+
+.ocoin-balance-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+}
+
+.ocoin-label {
+  font-size: 24rpx;
+  color: var(--text-light);
+  margin-right: 4rpx;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ocoin-balance {
+  font-size: 48rpx;
+  font-weight: 800;
+  color: #1D1D1F;
+  line-height: 1;
+  color: #1D1D1F;
+}
+
+.ocoin-unit {
+  font-size: 22rpx;
+  color: var(--text-light);
+  font-weight: 500;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.ocoin-streak {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #8E8E93;
+}
+
+.ocoin-checkin {
+  flex-shrink: 0;
+  margin-left: 24rpx;
+}
+
+.checkin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  height: 64rpx;
+  padding: 0 24rpx;
+  background: linear-gradient(135deg, #FF9500, #FF6B00);
+  color: #FFFFFF;
+  font-size: 24rpx;
+  font-weight: 600;
+  border-radius: 32rpx;
+  border: none;
+  box-shadow: 0 4rpx 16rpx rgba(255, 149, 0, 0.25);
+  transition: all 0.2s;
+  line-height: 1;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.checkin-btn::after {
+  border: none;
+}
+
+.checkin-btn:active {
+  transform: scale(0.95);
+  box-shadow: 0 2rpx 10rpx rgba(255, 149, 0, 0.2);
+}
+
+.checkin-btn.checked {
+  background: #F2F2F7;
+  color: #AEAEB2;
+  box-shadow: none;
+}
+
+.checkin-btn[disabled] {
+  opacity: 1;  /* 覆盖微信默认的disabled透明度 */
+}
+
+/* ===== O 币说明区域 ===== */
+.ocoin-guide {
+  padding: 0 36rpx;
+  border-top: 1rpx solid rgba(0, 0, 0, 0.04);
+}
+
+.ocoin-guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 0;
+}
+
+.ocoin-guide-title {
+  font-size: 24rpx;
+  color: #8E8E93;
+  font-weight: 500;
+  letter-spacing: 0.5rpx;
+}
+
+.ocoin-guide-arrow {
+  font-size: 32rpx;
+  color: #C7C7CC;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-block;
+  transform: rotate(0deg);
+}
+
+.ocoin-guide-arrow.expanded {
+  transform: rotate(90deg);
+}
+
+/* 展开的说明内容 - 折叠动画 */
+.ocoin-guide-body {
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.3s ease,
+              padding 0.3s ease;
+  padding: 0 36rpx;
+}
+
+.ocoin-guide-body.show {
+  max-height: 1200rpx;
+  opacity: 1;
+  padding: 0 36rpx 32rpx;
+}
+
+/* 赚取/消费分区标签 */
+.ocoin-section {
+  margin-bottom: 8rpx;
+}
+
+.ocoin-section-label {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+  color: var(--text-color);
+}
+
+.ocoin-section-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  display: inline-block;
+  background: #C7C7CC;
+}
+
+/* 方式列表 */
+.ocoin-ways {
+  display: flex;
+  flex-direction: column;
+}
+
+.ocoin-way-item {
+  display: flex;
+  align-items: center;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid rgba(0, 0, 0, 0.04);
+}
+
+.ocoin-way-item:last-child {
+  border-bottom: none;
+}
+
+.way-icon {
+  font-size: 32rpx;
+  margin-right: 20rpx;
+  flex-shrink: 0;
+}
+
+.way-detail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+
+.way-name {
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--text-color);
+}
+
+.way-desc {
+  font-size: 22rpx;
+  color: #8E8E93;
+  line-height: 1.3;
+}
+
+/* 徽章 */
+.way-badge {
+  font-size: 20rpx;
+  font-weight: 500;
+  padding: 4rpx 14rpx;
+  border-radius: 16rpx;
+  flex-shrink: 0;
+  margin-left: 12rpx;
+  background: rgba(0, 0, 0, 0.04);
+  color: #8E8E93;
+}
+
+/* 满勤奖励条 */
+.ocoin-streak-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  margin-top: 16rpx;
+  padding: 14rpx 24rpx;
+  background: #F8F8FA;
+  border-radius: 16rpx;
+}
+
+.streak-preview-icon {
+  font-size: 24rpx;
+}
+
+.streak-preview-text {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #8E8E93;
+}
+
+/* 分隔线 */
+.ocoin-guide-divider {
+  height: 1rpx;
+  background: rgba(0, 0, 0, 0.04);
+  margin: 20rpx 0;
+}
+
+/* 免费提示条 */
+.ocoin-free-hint {
+  margin-top: 16rpx;
+  padding: 14rpx 24rpx;
+  background: #F8F8FA;
+  border-radius: 16rpx;
+  text-align: center;
+}
+
+.ocoin-free-hint text {
+  font-size: 22rpx;
+  color: #8E8E93;
+  font-weight: 500;
+}
+
+/* 邀请好友徽章 */
+.invite-badge {
+  background: rgba(0, 0, 0, 0.04);
+  color: #8E8E93;
+}
+
+/* ===== 邀请好友卡片 ===== */
+.invite-card {
+  margin: 0 32rpx;
+  margin-top: 16rpx;
+  background: var(--bg-white);
+  border-radius: 40rpx;
+  padding: 32rpx;
+  box-shadow: var(--shadow-sm);
+}
+
+.invite-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.invite-card-title {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--text-color);
+}
+
+.invite-card-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 6rpx;
+}
+
+.invite-stat-num {
+  font-size: 36rpx;
+  font-weight: 800;
+  color: #FF9500;
+  line-height: 1;
+}
+
+.invite-stat-label {
+  font-size: 22rpx;
+  color: #8E8E93;
+  font-weight: 500;
+}
+
+.invite-card-body {
+  margin-bottom: 24rpx;
+}
+
+/* 里程碑进度 */
+.invite-milestones {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 8rpx;
+  background: #F8F8FA;
+  border-radius: 20rpx;
+  margin-bottom: 16rpx;
+}
+
+.milestone-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6rpx;
+  opacity: 0.4;
+  transition: all 0.3s;
+}
+
+.milestone-item.achieved {
+  opacity: 1;
+}
+
+.milestone-count {
+  font-size: 22rpx;
+  font-weight: 500;
+  color: #1D1D1F;
+}
+
+.milestone-reward {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #1D1D1F;
+}
+
+.milestone-line {
+  flex: 1;
+  height: 4rpx;
+  background: #E5E5EA;
+  margin: 0 6rpx;
+  border-radius: 2rpx;
+  transition: background 0.3s;
+}
+
+.milestone-line.achieved {
+  background: rgba(79, 172, 254, 0.4);
+}
+
+/* 进度提示 */
+.invite-progress-hint {
+  text-align: center;
+  margin-bottom: 0;
+}
+
+.invite-progress-hint text {
+  font-size: 22rpx;
+  color: #8E8E93;
+  font-weight: 500;
+}
+
+/* 分享按钮 */
+.invite-share-btn {
+  width: 100% !important;
+  height: 72rpx;
+  background: #F2F2F7 !important;
+  color: var(--text-color) !important;
+  font-size: 28rpx;
+  font-weight: 600;
+  border-radius: 36rpx;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  margin: 0;
+  padding: 0;
+  line-height: 72rpx;
+}
+
+.invite-share-btn::after {
+  border: none;
+}
+
+.invite-share-btn:active {
+  background: #E5E5EA !important;
+  transform: scale(0.98);
+}
+
+

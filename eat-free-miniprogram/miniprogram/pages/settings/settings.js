@@ -3,6 +3,8 @@ const storage = require('../../utils/storage')
 const share = require('../../utils/share')
 const listManager = require('../../utils/list-manager')
 const AvatarLib = require('../../utils/avatar-lib')
+const pointsManager = require('../../utils/points-manager')
+const subscriptionManager = require('../../utils/subscription-manager')
 
 Page({
     /**
@@ -51,7 +53,27 @@ Page({
             { emoji: '🍜', name: '一碗热拉面', desc: '碳水快乐' },
             { emoji: '🔋', name: '一节五号电池', desc: '鼠标没电了' },
             { emoji: '⚡', name: '服务器电费', desc: '为了爱发电' }
-        ]
+        ],
+
+        // O 币相关
+        pointsBalance: 0,
+        pointsStreak: 0,
+        hasCheckedIn: false,
+        isCheckingIn: false,
+        isLoadingPoints: true,
+        showOcoinGuide: false,
+
+        // 邀请好友统计
+        inviteStats: {
+            totalInvited: 0,
+            totalReward: 0,
+            nextMilestone: null
+        },
+
+        // 饮食周报订阅
+        weeklyReportStatus: 'none',
+        weeklyReportDaysLeft: 0,
+        weeklyReportUnread: 0
     },
 
     /**
@@ -66,6 +88,108 @@ Page({
      */
     onShow: function () {
         this.loadSettings()
+        this.loadPointsData()
+        this.loadInviteStats()
+        this.loadSubscriptionStatus()
+    },
+
+    /**
+     * 加载 O 币数据（异步，不阻塞 UI）
+     */
+    loadPointsData: async function () {
+        this.setData({ isLoadingPoints: true })
+        try {
+            const data = await pointsManager.getBalance()
+            // 判断今日是否已签到
+            // 直接使用本地时间的年月日，避免时区偏移计算错误
+            const now = new Date()
+            const y = now.getFullYear()
+            const m = String(now.getMonth() + 1).padStart(2, '0')
+            const d = String(now.getDate()).padStart(2, '0')
+            const today = `${y}-${m}-${d}`
+            // 兼容 lastCheckIn 可能带时间戳的情况（如 "2026-02-10T..."）
+            const lastCheckIn = (data.lastCheckIn || '').substring(0, 10)
+            const hasCheckedIn = lastCheckIn === today
+
+            console.log('[Settings] checkIn status:', { lastCheckIn: data.lastCheckIn, today, hasCheckedIn })
+
+            this.setData({
+                pointsBalance: data.balance || 0,
+                pointsStreak: data.checkInStreak || 0,
+                hasCheckedIn: hasCheckedIn,
+                isLoadingPoints: false
+            })
+        } catch (err) {
+            console.error('[Settings] loadPointsData error:', err)
+            this.setData({ isLoadingPoints: false })
+        }
+    },
+
+    /**
+     * 加载邀请统计数据
+     */
+    loadInviteStats: async function () {
+        try {
+            const stats = await pointsManager.getInviteStats()
+            this.setData({ inviteStats: stats })
+            console.log('[Settings] Invite stats loaded:', stats)
+        } catch (err) {
+            console.error('[Settings] loadInviteStats error:', err)
+        }
+    },
+
+    /**
+     * 打开交易记录页
+     */
+    onOpenTransactions: function () {
+        wx.navigateTo({
+            url: '/pages/transactions/transactions'
+        })
+    },
+
+    /**
+     * 每日签到
+     */
+    onCheckIn: async function () {
+        if (this.data.hasCheckedIn || this.data.isCheckingIn) return
+
+        this.setData({ isCheckingIn: true })
+        try {
+            const result = await pointsManager.checkIn()
+            if (result.success) {
+                this.setData({
+                    pointsBalance: result.data.balance,
+                    pointsStreak: result.data.streak,
+                    hasCheckedIn: true,
+                    isCheckingIn: false
+                })
+                wx.showToast({
+                    title: result.data.message,
+                    icon: 'none',
+                    duration: 2000
+                })
+                wx.vibrateShort({ type: 'medium' })
+            } else {
+                this.setData({ isCheckingIn: false })
+                if (result.error === 'ALREADY_CHECKED_IN') {
+                    this.setData({ hasCheckedIn: true })
+                    wx.showToast({ title: '今天已签到啦！', icon: 'none' })
+                } else {
+                    wx.showToast({ title: result.message || '签到失败', icon: 'none' })
+                }
+            }
+        } catch (err) {
+            console.error('[Settings] checkIn error:', err)
+            this.setData({ isCheckingIn: false })
+            wx.showToast({ title: '签到失败，请稍后重试', icon: 'none' })
+        }
+    },
+
+    /**
+     * 展开/收起 O 币说明
+     */
+    onToggleOcoinGuide: function () {
+        this.setData({ showOcoinGuide: !this.data.showOcoinGuide })
     },
 
     /**
@@ -244,6 +368,31 @@ Page({
         wx.navigateTo({
             url: '/pages/stats/stats'
         })
+    },
+
+    /**
+     * 打开饮食周报页面
+     */
+    onOpenWeeklyReport: function () {
+        wx.navigateTo({
+            url: '/pages/weekly-report/weekly-report'
+        })
+    },
+
+    /**
+     * 加载订阅状态
+     */
+    loadSubscriptionStatus: async function () {
+        try {
+            const status = await subscriptionManager.getStatus()
+            this.setData({
+                weeklyReportStatus: status.status || 'none',
+                weeklyReportDaysLeft: status.daysLeft || 0,
+                weeklyReportUnread: status.unreadCount || 0
+            })
+        } catch (err) {
+            console.error('[Settings] loadSubscriptionStatus error:', err)
+        }
     },
 
     /**
@@ -658,30 +807,41 @@ Page({
     },
 
     /**
-     * 投食/赞赏
+     * 投食/赞赏（改造为云端暗号）
      */
-    onFeedDev: function () {
+    onFeedDev: async function () {
         const options = this.data.feedOptions;
         const randomIndex = Math.floor(Math.random() * options.length);
         const result = options[randomIndex];
 
-        // 生成唯一暗号：YYMMDD（6位日期）+ 4位随机字母
-        const now = new Date();
-        const yy = String(now.getFullYear()).slice(-2);
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const datePart = yy + mm + dd;
-
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // 去掉易混淆的 I O
-        let randomPart = '';
-        for (let i = 0; i < 4; i++) {
-            randomPart += chars[Math.floor(Math.random() * chars.length)];
-        }
-        const feedCode = datePart + randomPart;
-
         wx.showLoading({ title: '正在决定...' });
 
-        setTimeout(() => {
+        try {
+            // 调用云端生成暗号
+            const userInfo = this.data.userInfo;
+            const tipResult = await pointsManager.generateTipCode(
+                userInfo.nickName || '',
+                userInfo.avatarUrl || ''
+            );
+
+            let feedCode = '';
+            if (tipResult.success && tipResult.data) {
+                feedCode = tipResult.data.code;
+            } else {
+                // 云端失败时降级为本地暗号
+                console.warn('[Settings] Cloud tip code failed, using local fallback');
+                const now = new Date();
+                const yy = String(now.getFullYear()).slice(-2);
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                const dd = String(now.getDate()).padStart(2, '0');
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+                let randomPart = '';
+                for (let i = 0; i < 4; i++) {
+                    randomPart += chars[Math.floor(Math.random() * chars.length)];
+                }
+                feedCode = yy + mm + dd + randomPart;
+            }
+
             wx.hideLoading();
             this.setData({
                 feedResult: result,
@@ -690,7 +850,23 @@ Page({
                 showFeedModal: true
             });
             wx.vibrateShort({ type: 'light' });
-        }, 600);
+        } catch (err) {
+            wx.hideLoading();
+            console.error('[Settings] onFeedDev error:', err);
+            // 完全失败时仍展示弹窗，使用本地暗号
+            const now = new Date();
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+            let fallbackCode = 'OMK-';
+            for (let i = 0; i < 4; i++) {
+                fallbackCode += chars[Math.floor(Math.random() * chars.length)];
+            }
+            this.setData({
+                feedResult: result,
+                feedCode: fallbackCode,
+                feedCodeCopied: false,
+                showFeedModal: true
+            });
+        }
     },
 
     /**
@@ -739,9 +915,13 @@ Page({
      * 用户点击右上角分享
      */
     onShareAppMessage: function () {
+        const myOpenid = getApp().globalData.myOpenid
+        const path = myOpenid
+            ? `/pages/index/index?referrer=${myOpenid}`
+            : '/pages/index/index'
         return {
             title: '今天吃什么？点一下，Omakase 3秒帮你决定！',
-            path: '/pages/index/index',
+            path: path,
             imageUrl: '/images/share-card.png'
         }
     }

@@ -39,8 +39,17 @@ App({
         // 记录启动场景
         this.recordLaunchScene(options.scene)
 
+        // 检测邀请人参数（裂变增长）
+        if (options.query && options.query.referrer) {
+            this.globalData.referrerOpenid = options.query.referrer
+            console.log('[App] Detected referrer:', options.query.referrer)
+        }
+
         // 初始化默认头像种子
         this.initAvatarSeed()
+
+        // 获取当前用户 openid（裂变增长分享用）
+        this.fetchMyOpenid()
     },
 
     /**
@@ -105,6 +114,11 @@ App({
      */
     onShow: function (options) {
         console.log('小程序显示', options)
+        // 热启动时也检测邀请人参数
+        if (options && options.query && options.query.referrer && !this.globalData.referrerOpenid) {
+            this.globalData.referrerOpenid = options.query.referrer
+            console.log('[App] Detected referrer on show:', options.query.referrer)
+        }
     },
 
     /**
@@ -186,7 +200,9 @@ App({
     globalData: {
         userInfo: null,
         systemInfo: null,
-        hasUserLocation: false
+        hasUserLocation: false,
+        referrerOpenid: null,  // 邀请人 openid（裂变增长）
+        myOpenid: null         // 当前用户 openid（分享追踪用）
     },
 
     /**
@@ -257,5 +273,45 @@ App({
             icon: 'none',
             duration: 2000
         })
+    },
+
+    /**
+     * 获取当前用户 openid（裂变增长分享用）
+     */
+    fetchMyOpenid: async function () {
+        // 先从本地缓存检查
+        try {
+            const storage = require('./utils/storage')
+            const userInfo = storage.getUserInfo()
+            if (userInfo && userInfo.openId) {
+                this.globalData.myOpenid = userInfo.openId
+                console.log('[App] Got openid from local:', userInfo.openId)
+                return
+            }
+        } catch (e) {
+            // ignore
+        }
+
+        // 从云函数获取
+        try {
+            const res = await wx.cloud.callFunction({ name: 'getOpenId' })
+            if (res.result && res.result.openid) {
+                this.globalData.myOpenid = res.result.openid
+                console.log('[App] Got openid from cloud:', res.result.openid)
+                // 存到本地
+                try {
+                    const storage = require('./utils/storage')
+                    const userInfo = storage.getUserInfo()
+                    if (userInfo) {
+                        userInfo.openId = res.result.openid
+                        storage.saveUserInfo(userInfo)
+                    }
+                } catch (e) {
+                    // ignore
+                }
+            }
+        } catch (err) {
+            console.warn('[App] fetchMyOpenid failed:', err.message)
+        }
     }
 })

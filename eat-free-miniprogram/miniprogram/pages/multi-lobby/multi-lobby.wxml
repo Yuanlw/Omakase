@@ -28,7 +28,7 @@
                     </view>
                 </view>
             </view>
-            <view class="ios-list-footer" style="text-align: center; margin-top: -10rpx; margin-bottom: 40rpx;">创建房间并邀请好友，或者输入房间码加入。</view>
+            <view class="ios-list-footer" style="text-align: center; margin-top: -10rpx; margin-bottom: 40rpx;">创建房间并邀请好友，或者输入房间码加入。创建房间消耗 10 O币。</view>
 
             <!-- 我的房间 - 加载中状态 -->
             <view class="glass-list-wrapper" wx:if="{{isLoadingRooms && myRooms.length === 0 && joinedRooms.length === 0}}">

@@ -204,6 +204,26 @@
                 <view class="result-value">{{currentResult.name}}</view>
             </view>
         </view>
+
+        <!-- 🧧 活跃红包卡片 -->
+        <block wx:if="{{activeRedPacket}}">
+            <view class="rp-card-wrap" bindtap="handleGrabRedPacket">
+                <view class="rp-card {{activeRedPacket.grabbed.length >= activeRedPacket.count ? 'finished' : 'active'}}">
+                    <view class="rp-card-left">
+                        <view class="rp-emoji">🧧</view>
+                    </view>
+                    <view class="rp-card-body">
+                        <view class="rp-sender">{{activeRedPacket.senderNickname}} 的红包</view>
+                        <view class="rp-message">{{activeRedPacket.message || '恶人见转'}}</view>
+                        <view class="rp-type-tag">{{activeRedPacket.type === 'lucky' ? '拼手气' : '平分'}}</view>
+                    </view>
+                    <view class="rp-card-action">
+                        <text class="rp-grab-btn">拆</text>
+                    </view>
+                </view>
+                <view class="rp-pause-tip" wx:if="{{isCountdownPaused}}">⏸️ 倒计时已暂停，抢完红包后继续</view>
+            </view>
+        </block>
     </view>
 
     <!-- 底部操作区 -->
@@ -292,9 +312,139 @@
             <view class="waiting-host-tip" wx:else>等待房主开启下一轮...</view>
         </view>
 
-        <!-- 退出按钮 - 在非结果/非确认状态下显示 -->
+        <!-- 退出按钮 + 红包按钮 -->
         <view class="secondary-actions" wx:if="{{status !== 'RESULT' && status !== 'CONFIRMED'}}">
             <view class="text-link" bindtap="handleLeave">退出房间</view>
+            <view class="rp-entry-btn" 
+                wx:if="{{status === 'WAITING' || status === 'MENU_SYNCED' || status === 'VOTING' || status === 'READY_TO_ROLL' || status === 'VOTE_RESULT'}}"
+                bindtap="handleShowSendRedPacket"
+            >
+                🧧
+            </view>
+        </view>
+    </view>
+
+    <!-- ============================================ -->
+    <!-- 🧧 发红包弹窗 Modal -->
+    <!-- ============================================ -->
+    <view class="rp-modal-mask" wx:if="{{showSendRedPacket}}" bindtap="handleCloseSendRedPacket">
+        <view class="rp-modal" catchtap="noop">
+            <view class="rp-modal-header">
+                <text class="rp-modal-title">🧧 发美食红包</text>
+                <view class="rp-modal-close" bindtap="handleCloseSendRedPacket">×</view>
+            </view>
+
+            <!-- 红包类型选择 -->
+            <view class="rp-form-section">
+                <view class="rp-form-label">红包类型</view>
+                <view class="rp-type-tabs">
+                    <view class="rp-type-tab {{redPacketForm.type === 'lucky' ? 'active' : ''}}" 
+                        bindtap="handleRedPacketTypeChange" data-type="lucky">
+                        🎲 拼手气
+                    </view>
+                    <view class="rp-type-tab {{redPacketForm.type === 'equal' ? 'active' : ''}}" 
+                        bindtap="handleRedPacketTypeChange" data-type="equal">
+                        ⚖️ 平分
+                    </view>
+                </view>
+            </view>
+
+            <!-- 金额输入 -->
+            <view class="rp-form-section">
+                <view class="rp-form-label">总金额</view>
+                <view class="rp-input-row">
+                    <input class="rp-input" type="number" value="{{redPacketForm.totalAmount}}" 
+                        bindinput="handleRedPacketAmountInput" placeholder="3~200" />
+                    <text class="rp-input-unit">O币</text>
+                </view>
+            </view>
+
+            <!-- 份数输入 -->
+            <view class="rp-form-section">
+                <view class="rp-form-label">份数</view>
+                <view class="rp-input-row">
+                    <input class="rp-input" type="number" value="{{redPacketForm.count}}" 
+                        bindinput="handleRedPacketCountInput" placeholder="1" />
+                    <text class="rp-input-unit">份</text>
+                </view>
+            </view>
+
+            <!-- 祝福语模版选择 -->
+            <view class="rp-form-section">
+                <view class="rp-form-label">祝福语</view>
+                <view class="rp-msg-tags">
+                    <view class="rp-msg-tag {{redPacketForm.message === item ? 'active' : ''}}" 
+                        wx:for="{{redPacketMessages}}" wx:key="*this"
+                        bindtap="handleSelectMessage" data-msg="{{item}}">
+                        {{item}}
+                    </view>
+                </view>
+            </view>
+
+            <!-- 余额显示 + 确认按钮 -->
+            <view class="rp-form-footer">
+                <view class="rp-balance-info {{redPacketForm.totalAmount > userBalance ? 'insufficient' : ''}}">余额：{{userBalance}} O币
+                    <text wx:if="{{redPacketForm.totalAmount > userBalance}}" class="rp-insufficient-tip"> · 余额不足</text>
+                </view>
+                <button class="rp-send-btn {{redPacketForm.totalAmount > userBalance ? 'insufficient' : ''}}" bindtap="handleSendRedPacket" 
+                    disabled="{{redPacketForm.totalAmount < 3 || redPacketForm.count < 1 || redPacketForm.totalAmount > userBalance}}">
+                    {{redPacketForm.totalAmount > userBalance ? '余额不足' : '塞红包 · ' + redPacketForm.totalAmount + ' O币'}}
+                </button>
+            </view>
+        </view>
+    </view>
+
+    <!-- ============================================ -->
+    <!-- 🧧 抢红包结果弹窗 -->
+    <!-- ============================================ -->
+    <view class="rp-modal-mask" wx:if="{{showGrabRedPacket && redPacketGrabResult}}" bindtap="handleCloseGrabResult">
+        <view class="rp-grab-modal" catchtap="noop">
+            <view class="rp-grab-header">
+                <view class="rp-grab-emoji">🧧</view>
+                <view class="rp-grab-title">恭喜发财！</view>
+            </view>
+            <view class="rp-grab-amount">
+                <text class="rp-amount-num">{{redPacketGrabResult.amount}}</text>
+                <text class="rp-amount-unit">O币</text>
+            </view>
+            <view class="rp-grab-actions">
+                <button class="rp-detail-btn" bindtap="handleShowRedPacketDetail" data-rpid="{{activeRedPacket.id}}">看看大家的手气</button>
+            </view>
+        </view>
+    </view>
+
+    <!-- ============================================ -->
+    <!-- 🧧 红包详情弹窗 -->
+    <!-- ============================================ -->
+    <view class="rp-modal-mask" wx:if="{{showRedPacketDetail && currentRedPacketDetail}}" bindtap="handleCloseRedPacketDetail">
+        <view class="rp-detail-modal" catchtap="noop">
+            <view class="rp-detail-header">
+                <view class="rp-detail-sender">{{currentRedPacketDetail.senderNickname}} 的红包</view>
+                <view class="rp-detail-msg">{{currentRedPacketDetail.message}}</view>
+                <view class="rp-detail-total">
+                    共 {{currentRedPacketDetail.totalAmount}} O币 / {{currentRedPacketDetail.count}} 份
+                    <text class="rp-detail-type">{{currentRedPacketDetail.type === 'lucky' ? '拼手气' : '平分'}}</text>
+                </view>
+                <view class="rp-modal-close" bindtap="handleCloseRedPacketDetail">×</view>
+            </view>
+
+            <scroll-view class="rp-detail-list" scroll-y>
+                <view class="rp-detail-item" wx:for="{{currentRedPacketDetail.grabbed}}" wx:key="openid">
+                    <view class="rp-detail-item-left">
+                        <view class="rp-detail-name">{{item.nickname}}</view>
+                    </view>
+                    <view class="rp-detail-item-right">
+                        <text class="rp-detail-amount">{{item.amount}} O币</text>
+                        <text class="rp-best-luck" 
+                            wx:if="{{currentRedPacketDetail.bestLuck && item.openid === currentRedPacketDetail.bestLuck.openid && currentRedPacketDetail.type === 'lucky'}}">
+                            🏆 手气最佳
+                        </text>
+                    </view>
+                </view>
+                <view class="rp-detail-empty" wx:if="{{currentRedPacketDetail.remaining > 0}}">
+                    还有 {{currentRedPacketDetail.remaining}} 份未领取
+                </view>
+            </scroll-view>
         </view>
     </view>
 </view>

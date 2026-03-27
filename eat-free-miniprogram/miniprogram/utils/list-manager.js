@@ -4,7 +4,7 @@
  */
 
 const storage = require('./storage')
-const { getPresetLists, isLegacyPresetList, isPresetList } = require('../data/preset-lists')
+const { getPresetLists, getPresetListById, isLegacyPresetList, isPresetList } = require('../data/preset-lists')
 const { DATA_VERSION } = require('./constants')
 
 /**
@@ -115,7 +115,14 @@ function initLists() {
  * @returns {Array} 清单列表
  */
 function getAllLists() {
-    return storage.getLists()
+    const lists = storage.getLists()
+    // 动态刷新家宴/年夜饭菜单名称（随时令自动切换）
+    return lists.map(list => {
+        if (list.id === 'preset_family') {
+            return getPresetListById('preset_family') || list
+        }
+        return list
+    })
 }
 
 /**
@@ -136,9 +143,24 @@ function getCurrentList() {
     const currentListId = storage.getCurrentListId()
     if (!currentListId) {
         const lists = getAllLists()
+        if (lists.length > 0) {
+            storage.saveCurrentListId(lists[0].id)
+        }
         return lists.length > 0 ? lists[0] : null
     }
-    return getListById(currentListId)
+    const found = getListById(currentListId)
+    if (!found) {
+        // Stored ID is stale (e.g., spring festival menu no longer active)
+        console.log('[ListManager] Stale currentListId detected, resetting:', currentListId)
+        const lists = getAllLists()
+        if (lists.length > 0) {
+            // 清除过时的 ID，重置为第一个有效菜单
+            storage.saveCurrentListId(lists[0].id)
+            return lists[0]
+        }
+        return null
+    }
+    return found
 }
 
 /**

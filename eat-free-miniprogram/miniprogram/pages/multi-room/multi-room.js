@@ -28,13 +28,37 @@ Page({
         rollReady: {},      // 成员准备状态 { openid: true/false }
         rollConfig: { timeLimit: 10 },
         rollRemainingSeconds: 0,  // 准备剩余秒数
-        isReady: false      // 当前用户是否已准备
+        isReady: false,      // 当前用户是否已准备
+        // 红包相关
+        showSendRedPacket: false,    // 发红包弹窗
+        showGrabRedPacket: false,    // 抢红包弹窗
+        showRedPacketDetail: false,  // 红包详情弹窗
+        redPacketForm: {             // 发红包表单
+            totalAmount: 10,
+            count: 0,
+            type: 'lucky',
+            message: '今天吃好的！'
+        },
+        redPacketMessages: [         // 内置祝福语模版
+            '今天吃好的！',
+            '请你吃大餐 🍽️',
+            '恭喜发财，吃啥都行！',
+            '干饭人干饭魂 🍚',
+            '一起吃个开心的！',
+            '美味不可辜负 🧧'
+        ],
+        activeRedPacket: null,       // 当前活跃红包
+        redPacketGrabResult: null,   // 抢红包结果
+        currentRedPacketDetail: null,// 红包详情
+        isCountdownPaused: false,    // 倒计时是否暂停
+        userBalance: 0               // 当前用户 O 币余额
     },
 
     watcher: null,          // 数据库监听器
     rollingTimer: null,     // 滚动动画定时器
     voteCountdownTimer: null, // 投票倒计时定时器
     rollCountdownTimer: null, // 准备摇奖倒计时定时器
+    redPacketExpireTimer: null, // 红包过期检测定时器
     rollingEmojis: ['🍔', '🍜', '🍕', '🍣', '🌮', '🍱', '🥗', '🍝', '🍛', '🍲'],
 
     async onLoad(options) {
@@ -104,6 +128,9 @@ Page({
         }
         if (this.rollCountdownTimer) {
             clearInterval(this.rollCountdownTimer);
+        }
+        if (this.redPacketExpireTimer) {
+            clearTimeout(this.redPacketExpireTimer);
         }
 
         // 自动离开房间（确保状态同步给其他成员）
@@ -205,7 +232,7 @@ Page({
         const isReady = rollReady[currentOpenId] === true;
 
         // 更新基础数据（包括 isHost 的动态更新）
-        this.setData({
+        const baseData = {
             isHost: isHost,  // 动态更新房主状态
             status: newStatus,
             statusText: this.getStatusText(newStatus),
@@ -217,7 +244,22 @@ Page({
             hasVoted: hasVoted,
             rollReady: rollReady,  // 始终同步准备状态
             isReady: isReady       // 始终同步当前用户的准备状态
-        });
+        };
+
+        // 同步红包数据
+        const redPackets = room.redPackets || [];
+        const now = Date.now();
+        const activeRp = redPackets.find(rp => rp.status === 'active' && now < rp.expiresAt);
+        baseData.activeRedPacket = activeRp || null;
+
+        // 检测倒计时暂停状态
+        const isPaused = !!(room.voteConfig?.pausedAt || room.rollConfig?.pausedAt);
+        baseData.isCountdownPaused = isPaused;
+
+        this.setData(baseData);
+
+        // 红包过期自动检测
+        this.syncRedPacketExpireTimer(activeRp);
 
         // 状态变化处理
         if (newStatus === 'VOTING') {
@@ -385,6 +427,15 @@ Page({
         // 清除可能存在的旧定时器
         this.stopVoteCountdown();
 
+        // 如果倒计时已暂停（红包进行中），不启动定时器
+        if (voteConfig?.pausedAt) {
+            const elapsed = Math.floor((voteConfig.pausedAt - (voteConfig.startTime || voteConfig.pausedAt)) / 1000);
+            const timeLimit = voteConfig?.timeLimit || 60;
+            const remaining = Math.max(0, timeLimit - elapsed);
+            this.setData({ voteRemainingSeconds: remaining, isCountdownPaused: true });
+            return;
+        }
+
         const startTime = voteConfig?.startTime || Date.now();
         const timeLimit = voteConfig?.timeLimit || 60;
 
@@ -485,6 +536,15 @@ Page({
     startRollCountdown(rollConfig) {
         // 清除可能存在的旧定时器
         this.stopRollCountdown();
+
+        // 如果倒计时已暂停（红包进行中），不启动定时器
+        if (rollConfig?.pausedAt) {
+            const elapsed = Math.floor((rollConfig.pausedAt - (rollConfig.startTime || rollConfig.pausedAt)) / 1000);
+            const timeLimit = rollConfig?.timeLimit || 10;
+            const remaining = Math.max(0, timeLimit - elapsed);
+            this.setData({ rollRemainingSeconds: remaining, isCountdownPaused: true });
+            return;
+        }
 
         const startTime = rollConfig?.startTime || Date.now();
         const timeLimit = rollConfig?.timeLimit || 10;
@@ -1025,9 +1085,11 @@ Page({
      * 分享给朋友
      */
     onShareAppMessage() {
+        const myOpenid = getApp().globalData.myOpenid
+        const referrerParam = myOpenid ? `&referrer=${myOpenid}` : ''
         return {
             title: `快来和我一起决定吃什么！房间码: ${this.data.roomCode}`,
-            path: `/pages/multi-lobby/multi-lobby?joinCode=${this.data.roomCode}`
+            path: `/pages/multi-lobby/multi-lobby?joinCode=${this.data.roomCode}${referrerParam}`
         };
     },
 
@@ -1199,6 +1261,295 @@ Page({
                 icon: 'none'
             });
         }
+    },
+
+    // ==========================================
+    // 红包相关方法
+    // ==========================================
+
+    /**
+     * 空方法，用于 catchtap 阻止事件冒泡
+     */
+    noop() { },
+
+    /**
+     * 红包过期自动检测定时器同步
+     */
+    syncRedPacketExpireTimer(activeRp) {
+        // 清除旧定时器
+        if (this.redPacketExpireTimer) {
+            clearTimeout(this.redPacketExpireTimer);
+            this.redPacketExpireTimer = null;
+        }
+
+        if (!activeRp) return;
+
+        const now = Date.now();
+        const remaining = activeRp.expiresAt - now;
+        if (remaining <= 0) {
+            // 已过期，触发过期处理（尝试抢一下让服务端检测过期）
+            this.triggerRedPacketExpireCheck(activeRp.id);
+            return;
+        }
+
+        // 设定过期后自动触发检查
+        this.redPacketExpireTimer = setTimeout(() => {
+            this.triggerRedPacketExpireCheck(activeRp.id);
+        }, remaining + 500); // 多等 500ms 确保服务端判定为过期
+    },
+
+    /**
+     * 触发红包过期检查（通过尝试抢红包让服务端发现过期）
+     */
+    async triggerRedPacketExpireCheck(redPacketId) {
+        try {
+            await wx.cloud.callFunction({
+                name: 'roomManager',
+                data: {
+                    action: 'grabRedPacket',
+                    data: {
+                        roomId: this.data.roomId,
+                        redPacketId: redPacketId
+                    }
+                }
+            });
+        } catch (err) {
+            console.error('[Room] Red packet expire check error:', err);
+        }
+    },
+
+    /**
+     * 打开发红包弹窗
+     */
+    handleShowSendRedPacket() {
+        // 获取当前余额
+        this.fetchUserBalance();
+        this.setData({
+            showSendRedPacket: true,
+            redPacketForm: {
+                totalAmount: 10,
+                count: this.data.members.length || 2,
+                type: 'lucky',
+                message: this.data.redPacketMessages[0]
+            }
+        });
+    },
+
+    /**
+     * 关闭发红包弹窗
+     */
+    handleCloseSendRedPacket() {
+        this.setData({ showSendRedPacket: false });
+    },
+
+    /**
+     * 获取用户 O 币余额
+     */
+    async fetchUserBalance() {
+        try {
+            const res = await wx.cloud.callFunction({
+                name: 'pointsManager',
+                data: { action: 'getBalance' }
+            });
+            if (res.result?.success) {
+                this.setData({ userBalance: res.result.data?.balance || 0 });
+            }
+        } catch (err) {
+            console.error('[Room] Fetch balance error:', err);
+        }
+    },
+
+    /**
+     * 切换红包类型
+     */
+    handleRedPacketTypeChange(e) {
+        this.setData({ 'redPacketForm.type': e.currentTarget.dataset.type });
+    },
+
+    /**
+     * 修改红包金额
+     */
+    handleRedPacketAmountInput(e) {
+        const val = parseInt(e.detail.value) || 0;
+        this.setData({ 'redPacketForm.totalAmount': val });
+    },
+
+    /**
+     * 修改红包份数
+     */
+    handleRedPacketCountInput(e) {
+        const val = parseInt(e.detail.value) || 1;
+        this.setData({ 'redPacketForm.count': val });
+    },
+
+    /**
+     * 选择祝福语
+     */
+    handleSelectMessage(e) {
+        const msg = e.currentTarget.dataset.msg;
+        this.setData({ 'redPacketForm.message': msg });
+    },
+
+    /**
+     * 确认发红包
+     */
+    async handleSendRedPacket() {
+        const { totalAmount, count, type, message } = this.data.redPacketForm;
+
+        if (totalAmount < 3) {
+            wx.showToast({ title: '最少 3 O币', icon: 'none' });
+            return;
+        }
+        if (count < 1) {
+            wx.showToast({ title: '至少 1 份', icon: 'none' });
+            return;
+        }
+        if (totalAmount < count) {
+            wx.showToast({ title: '每人至少 1 O币', icon: 'none' });
+            return;
+        }
+        if (totalAmount > this.data.userBalance) {
+            wx.showToast({ title: '余额不足，当前余额 ' + this.data.userBalance + ' O币', icon: 'none' });
+            return;
+        }
+
+        try {
+            wx.showLoading({ title: '发红包中...' });
+            const res = await wx.cloud.callFunction({
+                name: 'roomManager',
+                data: {
+                    action: 'sendRedPacket',
+                    data: {
+                        roomId: this.data.roomId,
+                        totalAmount: totalAmount,
+                        count: count,
+                        type: type,
+                        message: message
+                    }
+                }
+            });
+
+            wx.hideLoading();
+
+            if (res.result.success) {
+                this.setData({
+                    showSendRedPacket: false,
+                    userBalance: res.result.balance
+                });
+                wx.showToast({ title: '🧧 红包发出！', icon: 'none' });
+                wx.vibrateShort({ type: 'medium' });
+            } else {
+                wx.showToast({
+                    title: res.result.message || '发送失败',
+                    icon: 'none'
+                });
+            }
+        } catch (err) {
+            wx.hideLoading();
+            console.error('[Room] Send red packet error:', err);
+            wx.showToast({ title: '发送失败', icon: 'none' });
+        }
+    },
+
+    /**
+     * 抢红包
+     */
+    async handleGrabRedPacket() {
+        const rp = this.data.activeRedPacket;
+        if (!rp) return;
+
+        // 检查是否已抢过
+        if (rp.grabbed && rp.grabbed.some(g => g.openid === this.data.currentOpenId)) {
+            // 已抢过，显示详情
+            this.handleShowRedPacketDetail(rp.id);
+            return;
+        }
+
+        try {
+            wx.showLoading({ title: '' });
+            const res = await wx.cloud.callFunction({
+                name: 'roomManager',
+                data: {
+                    action: 'grabRedPacket',
+                    data: {
+                        roomId: this.data.roomId,
+                        redPacketId: rp.id
+                    }
+                }
+            });
+
+            wx.hideLoading();
+
+            if (res.result.success) {
+                this.setData({
+                    redPacketGrabResult: {
+                        amount: res.result.amount,
+                        isFinished: res.result.isFinished
+                    },
+                    showGrabRedPacket: true
+                });
+                wx.vibrateShort({ type: 'heavy' });
+            } else {
+                if (res.result.error === 'ALREADY_GRABBED') {
+                    this.handleShowRedPacketDetail(rp.id);
+                } else {
+                    wx.showToast({
+                        title: res.result.message || '抢红包失败',
+                        icon: 'none'
+                    });
+                }
+            }
+        } catch (err) {
+            wx.hideLoading();
+            console.error('[Room] Grab red packet error:', err);
+            wx.showToast({ title: '网络错误', icon: 'none' });
+        }
+    },
+
+    /**
+     * 关闭抢红包结果
+     */
+    handleCloseGrabResult() {
+        this.setData({ showGrabRedPacket: false, redPacketGrabResult: null });
+    },
+
+    /**
+     * 查看红包详情
+     */
+    async handleShowRedPacketDetail(rpId) {
+        // 如果传入事件对象则取 dataset
+        const redPacketId = typeof rpId === 'string' ? rpId : (rpId?.currentTarget?.dataset?.rpid || '');
+        if (!redPacketId) return;
+
+        try {
+            const res = await wx.cloud.callFunction({
+                name: 'roomManager',
+                data: {
+                    action: 'getRedPacketDetail',
+                    data: {
+                        roomId: this.data.roomId,
+                        redPacketId: redPacketId
+                    }
+                }
+            });
+
+            if (res.result.success) {
+                this.setData({
+                    currentRedPacketDetail: res.result.redPacket,
+                    showRedPacketDetail: true,
+                    showGrabRedPacket: false
+                });
+            }
+        } catch (err) {
+            console.error('[Room] Get red packet detail error:', err);
+        }
+    },
+
+    /**
+     * 关闭红包详情
+     */
+    handleCloseRedPacketDetail() {
+        this.setData({ showRedPacketDetail: false, currentRedPacketDetail: null });
     },
 
     /**

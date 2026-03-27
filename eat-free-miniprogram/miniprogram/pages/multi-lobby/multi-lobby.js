@@ -34,6 +34,12 @@ Page({
         // 首次进入：快速加载缓存 + 后台刷新
         this.loadMyRoomsWithCache();
 
+        // 裂变增长：处理邀请人参数
+        const referrer = (options && options.referrer) || getApp().globalData.referrerOpenid
+        if (referrer) {
+            this._handleReferral(referrer)
+        }
+
         // 检查是否从分享链接进入，自动加入房间
         if (options && options.joinCode) {
             const joinCode = options.joinCode;
@@ -43,6 +49,30 @@ Page({
                 this.setData({ roomCode: joinCode });
                 this.handleJoinRoom();
             }, 300);
+        }
+    },
+
+    /**
+     * 裂变增长：处理邀请关系绑定
+     */
+    async _handleReferral(referrerOpenid) {
+        try {
+            const pointsManager = require('../../utils/points-manager')
+            console.log('[Lobby] Binding referral:', referrerOpenid)
+            const result = await pointsManager.bindReferral(referrerOpenid)
+            if (result.success) {
+                const reward = result.data.inviteeReward || 0
+                wx.showToast({
+                    title: `🎉 受邀奖励 +${reward} O币`,
+                    icon: 'none',
+                    duration: 2500
+                })
+            } else if (result.alreadyInvited) {
+                console.log('[Lobby] User already invited, skipping')
+            }
+            getApp().globalData.referrerOpenid = null
+        } catch (err) {
+            console.error('[Lobby] _handleReferral error:', err)
         }
     },
 
@@ -300,6 +330,24 @@ Page({
         const selectedList = this.data.myLists.find(l => l.id === this.data.selectedListId);
         if (!selectedList) return;
 
+        // 前3个房间免费，超出后需要扣O币
+        const activeRoomCount = this.data.myRooms.length;
+        const FREE_ROOM_LIMIT = 3;
+
+        if (activeRoomCount >= FREE_ROOM_LIMIT) {
+            const confirmRes = await new Promise(resolve => {
+                wx.showModal({
+                    title: '创建房间',
+                    content: `免费房间已用完（${activeRoomCount}/${FREE_ROOM_LIMIT}），创建新房间将消耗 10 O币，确定创建吗？`,
+                    confirmText: '确定创建',
+                    cancelText: '取消',
+                    success: resolve
+                });
+            });
+
+            if (!confirmRes.confirm) return;
+        }
+
         this.setData({ isLoading: true, loadingText: '创建房间中...' });
 
         try {
@@ -320,6 +368,25 @@ Page({
             console.log('[Lobby] Create result:', createRes.result);
 
             if (!createRes.result.success) {
+                const errCode = createRes.result.error;
+                if (errCode === 'INSUFFICIENT_POINTS') {
+                    wx.showModal({
+                        title: 'O币不足',
+                        content: `创建房间需要 10 O币，当前余额 ${createRes.result.balance || 0} O币。可通过每日签到获取。`,
+                        showCancel: false
+                    });
+                    this.setData({ isLoading: false });
+                    return;
+                }
+                if (errCode === 'ROOM_LIMIT_REACHED') {
+                    wx.showModal({
+                        title: '房间数量已满',
+                        content: '最多同时拥有 3 个房间，请先关闭已有房间后再创建。',
+                        showCancel: false
+                    });
+                    this.setData({ isLoading: false });
+                    return;
+                }
                 throw new Error(createRes.result.message || '创建失败');
             }
 

@@ -9,6 +9,14 @@ cloud.init({
 const db = cloud.database();
 const _ = db.command;
 
+// 获取东八区当天日期字符串 (YYYY-MM-DD)
+function getTodayStr() {
+    const now = new Date();
+    const offset = 8 * 60; // UTC+8
+    const local = new Date(now.getTime() + (offset - now.getTimezoneOffset()) * 60000);
+    return local.toISOString().split('T')[0];
+}
+
 // ==========================================
 // 限额配置（智能引擎：静默降级，不提示用户）
 // ==========================================
@@ -18,7 +26,7 @@ const AI_DAILY_LIMIT = 10;
 // 限额检查函数（静默模式）
 // ==========================================
 async function checkAndUpdateQuota(openid) {
-    const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+    const today = getTodayStr();
     const quotaCollection = db.collection('ai_quota');
 
     try {
@@ -67,6 +75,65 @@ async function checkAndUpdateQuota(openid) {
         console.error('[getAIWeights] Quota check error:', err);
         // 出错时允许调用
         return { allowed: true, count: 0 };
+    }
+}
+
+// ==========================================
+// O币点数扣除（超出免费额度时使用）
+// ==========================================
+const AI_WEIGHTS_POINT_COST = 5; // 超额后每次消耗 5 O币
+
+async function tryDeductPoints(openid, amount, source) {
+    try {
+        const pointsCollection = db.collection('user_points');
+        const transCollection = db.collection('point_transactions');
+
+        const result = await pointsCollection
+            .where({ _openid: openid })
+            .limit(1)
+            .get();
+
+        if (result.data.length === 0) {
+            return { success: false, reason: 'NO_POINTS_RECORD' };
+        }
+
+        const userPoints = result.data[0];
+        const currentBalance = userPoints.balance || 0;
+
+        if (currentBalance < amount) {
+            return { success: false, reason: 'INSUFFICIENT_POINTS', balance: currentBalance };
+        }
+
+        const newBalance = currentBalance - amount;
+        await pointsCollection.doc(userPoints._id).update({
+            data: {
+                balance: newBalance,
+                totalSpent: _.inc(amount),
+                updatedAt: db.serverDate()
+            }
+        });
+
+        // 记录交易流水
+        try {
+            await transCollection.add({
+                data: {
+                    _openid: openid,
+                    type: 'spend',
+                    source: source,
+                    amount: amount,
+                    balanceAfter: newBalance,
+                    desc: `AI智能推荐（超额）-${amount} O币`,
+                    createdAt: db.serverDate()
+                }
+            });
+        } catch (e) {
+            console.warn('[getAIWeights] Transaction log failed:', e);
+        }
+
+        return { success: true, balance: newBalance };
+    } catch (err) {
+        console.error('[getAIWeights] tryDeductPoints error:', err);
+        return { success: false, reason: 'ERROR' };
     }
 }
 
@@ -191,15 +258,24 @@ exports.main = async (event, context) => {
     const openid = wxContext.OPENID;
 
     // 检查限额（静默模式，不提示用户）
+    let usedPoints = false;
     if (openid) {
         const quotaResult = await checkAndUpdateQuota(openid);
         if (!quotaResult.allowed) {
-            // 返回静默降级标志，前端会使用基础引擎
-            return {
-                success: false,
-                error: 'QUOTA_EXCEEDED',
-                silent: true  // 静默标志，前端不应显示错误
-            };
+            // 免费额度用完，尝试使用 O 币
+            const pointsResult = await tryDeductPoints(openid, AI_WEIGHTS_POINT_COST, 'ai_weights');
+            if (!pointsResult.success) {
+                // O 币也不足，静默降级
+                return {
+                    success: false,
+                    error: 'QUOTA_EXCEEDED',
+                    silent: true,
+                    pointsInsufficient: true,
+                    pointsBalance: pointsResult.balance || 0
+                };
+            }
+            // O 币扣除成功，继续执行
+            usedPoints = true;
         }
     }
 

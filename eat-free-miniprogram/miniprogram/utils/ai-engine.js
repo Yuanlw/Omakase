@@ -61,7 +61,11 @@ class AIEngine {
                 }
             } else if (res.result && res.result.silent) {
                 // 静默降级：限额超限，不显示错误，静默使用基础引擎
-                console.log('[AIEngine] Quota exceeded, silently falling back to BaseEngine');
+                if (res.result.pointsInsufficient) {
+                    console.log('[AIEngine] Quota exceeded & O币不足, silently falling back to BaseEngine');
+                } else {
+                    console.log('[AIEngine] Quota exceeded, silently falling back to BaseEngine');
+                }
                 this.rankedQueue = [];
             } else {
                 console.warn('[AIEngine] Cloud returned error or invalid data:', res.result);

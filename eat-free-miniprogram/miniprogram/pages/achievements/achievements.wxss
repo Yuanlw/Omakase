@@ -292,6 +292,44 @@ page {
   opacity: 0.4;
 }
 
+/* === 奖励标签 === */
+.reward-tag {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  background: rgba(52, 199, 89, 0.1);
+  padding: 6rpx 16rpx;
+  border-radius: 20rpx;
+}
+
+.reward-value {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #34C759;
+}
+
+.reward-coin {
+  font-size: 20rpx;
+  color: #34C759;
+  opacity: 0.8;
+  margin-right: 4rpx;
+}
+
+.reward-tag-locked {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  background: rgba(0, 0, 0, 0.04);
+  padding: 6rpx 16rpx;
+  border-radius: 20rpx;
+}
+
+.reward-value-locked {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #999;
+}
+
 .chevron-icon {
   width: 24rpx;
   height: 24rpx;
