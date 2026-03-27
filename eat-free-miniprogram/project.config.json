@@ -1,6 +1,7 @@
 {
   "description": "项目配置文件",
   "miniprogramRoot": "miniprogram/",
+  "cloudfunctionRoot": "cloudfunctions/",
   "packOptions": {
     "ignore": [
       {
@@ -54,7 +55,7 @@
   },
   "compileType": "miniprogram",
   "libVersion": "3.10.3",
-  "appid": "wx8e6390d0b32d4a8e",
+  "appid": "wx2cd0cffb01c8e198",
   "projectname": "eat-free-miniprogram",
   "condition": {},
   "simulatorPluginLibVersion": {},

@@ -7,14 +7,17 @@ page {
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica,
     Segoe UI, Arial, Roboto, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft Yahei',
     sans-serif;
+  /* 禁止页面滚动 */
+  overflow: hidden;
 }
 
 .page-container {
-  min-height: 100vh;
+  height: 100vh;
   display: flex;
   flex-direction: column;
   padding-bottom: constant(safe-area-inset-bottom);
   padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
 }
 
 /* 自定义导航栏 */
@@ -42,6 +45,118 @@ page {
   font-family: 'STKaiti', 'KaiTi', 'SimKai', 'FangSong', 'Songti SC', serif;
   font-style: normal;
   letter-spacing: 4rpx;
+}
+
+/* 饭搭子入口按钮 */
+  /* 饭搭子入口按钮 - 极简文字风格 (Ghost Button) */
+  .nav-multi-btn {
+    position: absolute;
+    right: 200rpx; /* 与右侧胶囊保持合适距离 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx; /* 固定宽改为圆/方 */
+    height: 64rpx; /* 固定高 */
+    background: transparent;
+    border-radius: 50%; /* 圆形触摸反馈 */
+    transition: all 0.2s ease;
+  }
+  
+  .nav-multi-btn:active {
+    background: rgba(0, 0, 0, 0.05); /* 轻微的点击反馈 */
+    transform: scale(0.96);
+  }
+  
+  .nav-multi-icon {
+    width: 48rpx;
+    height: 48rpx;
+    /* Man (Short Hair) & Woman (Long Hair) - Line Art Style */
+    /* Color: #8B5A2B (Tea Brown) */
+    background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M7 10C8.65685 10 10 8.65685 10 7C10 5.34315 8.65685 4 7 4C5.34315 4 4 5.34315 4 7C4 8.65685 5.34315 10 7 10Z' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M1 20V19C1 16.7909 2.79086 15 5 15H9C11.2091 15 13 16.7909 13 19V20' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M17 10C18.6569 10 20 8.65685 20 7C20 5.34315 18.6569 4 17 4C15.3431 4 14 5.34315 14 7C14 8.65685 15.3431 10 17 10Z' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M11 20V19C11 16.7909 12.7909 15 15 15H19C21.2091 15 23 16.7909 23 19V20' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M20 7C20.5 7 22 7.5 22 9C22 10.5 21 12 20 12' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    opacity: 0.9;
+    /* Remove filters as we are using direct SVG color */
+    filter: none;
+  }
+
+.nav-menu-btn {
+  position: absolute;
+  right: 200rpx; /* 留出胶囊按钮空间 */
+  width: 64rpx;
+  height: 64rpx;
+  background: #FFFFFF;
+  border-radius: 12rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+}
+
+.menu-dots {
+  font-size: 24rpx;
+  color: #333;
+  letter-spacing: 2rpx;
+}
+
+/* 下拉菜单遮罩 */
+.dropdown-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 98;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.dropdown-mask.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* 下拉菜单 */
+.dropdown-menu {
+  position: fixed;
+  right: 200rpx;
+  z-index: 99;
+  background: #FFFFFF;
+  border-radius: 16rpx;
+  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.12);
+  min-width: 200rpx;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10rpx);
+  transition: all 0.2s ease;
+}
+
+.dropdown-menu.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 32rpx;
+  gap: 16rpx;
+}
+
+.dropdown-item:active {
+  background: #F5F5F5;
+}
+
+.dropdown-icon {
+  font-size: 32rpx;
+  color: #666;
+}
+
+.dropdown-text {
+  font-size: 28rpx;
+  color: #333;
 }
 
 /* 头部 - 当前清单 */
@@ -84,13 +199,105 @@ page {
   transition: transform 0.2s ease;
 }
 
+/* v2.0: 场景模式切换栏 */
+.scenario-mode-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24rpx;
+  padding: 10rpx 40rpx 20rpx;
+  margin-bottom: 20rpx;
+}
+
+.scenario-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16rpx 24rpx;
+  background: transparent;
+  border-radius: 20rpx;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  min-width: 100rpx;
+  position: relative;
+}
+
+/* 选中状态：简单的背景色块，不需要复杂的渐变 */
+.scenario-btn.active {
+  background: #FFFFFF;
+  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+  transform: translateY(-2rpx);
+}
+
+.scenario-icon {
+  width: 48rpx;
+  height: 48rpx;
+  margin-bottom: 8rpx;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  opacity: 0.4; /* 未选中状态：低透明度 */
+  transition: all 0.3s ease;
+  /* 使用灰度滤镜，选中时移除 */
+  filter: grayscale(100%); 
+}
+
+.scenario-btn.active .scenario-icon {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.1);
+}
+
+.scenario-label {
+  font-size: 20rpx;
+  color: #999999;
+  letter-spacing: 1rpx;
+  transition: all 0.3s ease;
+  font-weight: 500;
+}
+
+.scenario-btn.active .scenario-label {
+  color: #8B5A2B;
+  font-weight: 600;
+}
+
+/* Icons - 使用 Data URI SVG */
+/* 随机 - 骰子 */
+.icon-random {
+  background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='4' y='4' width='16' height='16' rx='4' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5' fill='%238B5A2B'/%3E%3Ccircle cx='15.5' cy='15.5' r='1.5' fill='%238B5A2B'/%3E%3Ccircle cx='12' cy='12' r='1.5' fill='%238B5A2B'/%3E%3C/svg%3E");
+}
+
+/* 宅家 - 沙发/房子 */
+.icon-home {
+  background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M3 9.5L12 2L21 9.5V20C21 20.5304 20.7893 21.0391 20.4142 21.4142C20.0391 21.7893 19.5304 22 19 22H5C4.46957 22 3.96086 21.7893 3.58579 21.4142C3.21071 21.0391 3 20.5304 3 20V9.5Z' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M9 22V12H15V22' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* 办公室 - 公文包 */
+.icon-office {
+  background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='3' y='7' width='18' height='14' rx='2' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M16 7V5C16 3.89543 15.1046 3 14 3H10C8.89543 3 8 3.89543 8 5V7' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 12V15' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* 省钱 - 钱袋/硬币 */
+.icon-economy {
+  background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='12' cy='12' r='9' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M12 16V8M12 8H14.5C15.8807 8 17 9.11929 17 10.5C17 11.8807 15.8807 13 14.5 13H9.5C8.11929 13 7 14.1193 7 15.5C7 16.8807 8.11929 18 9.5 18H12' stroke='%238B5A2B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
 /* 主内容区 - 老虎机 */
 .main-content {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 40rpx;
+}
+
+/* 品牌Slogan */
+.slot-slogan {
+  margin-top: 40rpx;
+  font-size: 24rpx;
+  color: #AEAEB2;
+  letter-spacing: 2rpx;
 }
 
 .slot-machine {
@@ -180,7 +387,7 @@ page {
 
 /* 底部操作区 */
 .footer {
-  padding: 40rpx 56rpx 80rpx;
+  padding: 20rpx 56rpx 60rpx;
   background: transparent;
 }
 
@@ -220,41 +427,129 @@ page {
   letter-spacing: 6rpx;
 }
 
-.sub-actions {
+/* ===== 分裂展开按钮动画 ===== */
+.split-actions {
   display: flex;
-  gap: 32rpx;
-  margin-top: 40rpx;
+  justify-content: center;
+  align-items: center;
+  margin-top: 32rpx;
+  position: relative;
+  height: 80rpx;
 }
 
-.btn-edit,
-.btn-shake {
-  flex: 1;
-  height: 96rpx;
-  background: #FFFFFF;
-  border: 1rpx solid rgba(0,0,0,0.05); /* 极细边框 */
-  border-radius: 48rpx;
-  font-size: 30rpx;
-  color: #555555;
+.split-btn {
+  height: 72rpx;
+  width: 160rpx;  /* 固定宽度，保证三个按钮一样大 */
+  padding: 0 16rpx;
+  background: #F5F5F5;
+  border-radius: 36rpx;
+  font-size: 26rpx;
+  color: #666;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.03);
-  font-weight: 500;
-  transition: all 0.2s ease;
-  letter-spacing: 1rpx;
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  white-space: nowrap;
 }
 
-.btn-shake.active {
+/* 中间按钮 - 始终居中 */
+.split-btn.center {
+  position: relative;
+  z-index: 10;
+  color: #999;
+  letter-spacing: 4rpx;
+}
+
+/* 左右按钮 - 默认隐藏在中间 */
+.split-btn.left,
+.split-btn.right {
+  position: absolute;
+  opacity: 0;
+  transform: scale(0.5);
+  pointer-events: none;
+}
+
+.split-btn.left {
+  left: 50%;
+  transform: translateX(-50%) scale(0.5);
+}
+
+.split-btn.right {
+  right: 50%;
+  transform: translateX(50%) scale(0.5);
+}
+
+/* === 展开状态 === */
+.split-btn.left.show {
+  opacity: 1;
+  transform: translateX(-180%) scale(1);
+  pointer-events: auto;
+  background: #FFFFFF;
+  color: #555;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.split-btn.right.show {
+  opacity: 1;
+  transform: translateX(180%) scale(1);
+  pointer-events: auto;
+  background: #FFFFFF;
+  color: #555;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.split-actions.expanded .split-btn.center {
+  background: #FFFFFF;
+  color: #555;
+  letter-spacing: 0;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+/* 摇一摇激活状态 */
+.split-btn.center.active {
+  background: #FFF3E0 !important;
+  color: #FF8C00 !important;
+  font-weight: 600;
+}
+
+.split-btn:active {
+  transform: scale(0.95);
+  background: #E8E8E8;
+}
+
+/* 摇一摇行 */
+.shake-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 20rpx;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+.shake-row.show {
+  max-height: 80rpx;
+  opacity: 1;
+}
+
+.shake-btn {
+  padding: 16rpx 48rpx;
+  background: #FFFFFF;
+  border-radius: 36rpx;
+  font-size: 26rpx;
+  color: #666;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.shake-btn.active {
   background: #FFF3E0;
   color: #FF8C00;
   font-weight: 600;
-  border-color: rgba(255, 140, 0, 0.2);
 }
 
-.btn-edit:active,
-.btn-shake:active {
-  background: #F8F9FA;
-  transform: scale(0.98);
+.shake-btn:active {
+  background: #F0F0F0;
 }
 
 .tips {
@@ -374,6 +669,64 @@ page {
   border-radius: 12rpx;
 }
 
+/* v2.0: 菜单分组 */
+.picker-section {
+  margin-bottom: 16rpx;
+}
+
+.picker-section-title {
+  font-size: 24rpx;
+  color: #999;
+  padding: 16rpx 40rpx 8rpx;
+  letter-spacing: 1rpx;
+}
+
+/* 拖拽手柄 */
+.picker-drag-handle {
+  font-size: 24rpx;
+  color: #CCC;
+  margin-right: 16rpx;
+  letter-spacing: -4rpx;
+}
+
+/* 拖拽中状态 */
+.picker-item.dragging {
+  background: #FFF8E1;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.1);
+}
+
+/* 新建菜单按钮 */
+.picker-create-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 32rpx 40rpx;
+  margin: 24rpx 24rpx 32rpx;
+  border: 2rpx dashed #CCCCCC;
+  border-radius: 24rpx;
+  background: #FAFAFA;
+  transition: all 0.2s ease;
+}
+
+.picker-create-btn:active {
+  background: #F0F0F0;
+  border-color: #999999;
+  transform: scale(0.98);
+}
+
+.picker-create-icon {
+  font-size: 40rpx;
+  color: #666666;
+  font-weight: 300;
+}
+
+.picker-create-text {
+  font-size: 30rpx;
+  color: #555555;
+  letter-spacing: 2rpx;
+}
+
 
 /* 结果弹窗 - 日式风格 */
 .result-modal-mask {
@@ -401,7 +754,7 @@ page {
 .result-modal {
   width: 600rpx;
   background: #FFFAF0; /* 米白色纸张质感 */
-  border-radius: 24rpx;
+  border-radius: 40rpx;
   padding: 60rpx 40rpx 40rpx;
   position: relative;
   overflow: hidden;
@@ -525,25 +878,546 @@ page {
 
 .result-footer {
   width: 100%;
+  display: flex;
+  gap: 20rpx;
 }
 
-.btn-confirm {
-  width: 100%;
-  height: 100rpx;
-  color: #333333;
-  border-radius: 50rpx;
+.btn-retry {
+  flex: 1;
+  height: 88rpx;
+  color: #666666;
+  border-radius: 44rpx;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 32rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+  background: #F5F5F5;
+  border: 2rpx solid #E0E0E0;
+}
+
+.btn-retry:active {
+  transform: scale(0.95);
+  background: #EBEBEB;
+}
+
+.btn-confirm {
+  flex: 1;
+  height: 88rpx;
+  color: #333333;
+  border-radius: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30rpx;
   font-weight: bold;
-  letter-spacing: 2rpx;
-  /* 纯色极简风格 */
   box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.04);
   background: #ECECEC;
 }
+
 
 .btn-confirm:active {
   transform: scale(0.95);
   background: #E0E0E0;
 }
+
+/* === 注入灵魂：动画特效 === */
+
+/* 落地回弹动效 */
+@keyframes slotBounce {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.2); opacity: 1; }
+  80% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+.slot-text.bounce-in {
+  animation: slotBounce 0.6s cubic-bezier(0.215, 0.61, 0.355, 1) forwards;
+}
+
+/* === Ultimate Impact (注入灵魂 3.0) === */
+
+/* === Playful & Smooth (注入灵魂 4.0 - 有趣且丝滑) === */
+
+/* 1. 移除全屏闪光/暴力震动，改用轻微Q弹震动 */
+@keyframes shakeJelly {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.05) rotate(2deg); }
+  50% { transform: scale(1.05) rotate(-2deg); }
+  75% { transform: scale(1.02) rotate(1deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.slot-machine.impact-shake {
+  animation: shakeJelly 0.5s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+/* 2. 闪光特效改为柔和的光晕 (Glow) */
+.slot-display::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(circle, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 70%);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.slot-display.impact-flash::after {
+  animation: glowFade 0.6s ease-out forwards;
+}
+
+@keyframes glowFade {
+  0% { opacity: 0; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.2); }
+}
+
+/* 3. 弹窗 Q弹登场 (Jelly Pop) */
+.result-modal-mask.show .result-modal {
+  transform: scale(1);
+  animation: jellyPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes jellyPop {
+  0% { opacity: 0; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.05); } 
+  80% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+
+/* 4. 文字果冻特效 (Text Jelly) */
+.slot-text.winner {
+  color: #D32F2F; 
+  font-weight: 900;
+  /* 有趣的果冻跳动 */
+  animation: rubberBand 0.8s both;
+  /* 柔和的投影 */
+  text-shadow: 4rpx 4rpx 0px rgba(0,0,0,0.1); 
+}
+
+@keyframes rubberBand {
+  0% { transform: scale3d(1, 1, 1); }
+  30% { transform: scale3d(1.25, 0.75, 1); }
+  40% { transform: scale3d(0.75, 1.25, 1); }
+  50% { transform: scale3d(1.15, 0.85, 1); }
+  65% { transform: scale3d(0.95, 1.05, 1); }
+  75% { transform: scale3d(1.05, 0.95, 1); }
+  100% { transform: scale3d(1, 1, 1); }
+}
+
+/* 5. 撒花粒子特效 (纯CSS模拟) */
+.result-icon {
+  position: relative;
+  z-index: 10;
+  /* 图标也动起来 */
+  animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+.result-icon::before, .result-icon::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 粒子动画需要配合 JS 的 class 触发，或者直接挂在 result-icon 出现时 */
+/* 这里简单模拟两组粒子 */
+.result-modal-mask.show .result-icon::before {
+  background: #FFD700;
+  box-shadow: 20rpx -30rpx 0 #FF6B6B, -20rpx -30rpx 0 #4ECDC4, 0 -40rpx 0 #FFE66D;
+  animation: confettiBang 0.6s ease-out 0.2s forwards;
+}
+
+.result-modal-mask.show .result-icon::after {
+  background: #4ECDC4;
+  box-shadow: 30rpx 20rpx 0 #FF6B6B, -30rpx 20rpx 0 #FFE66D;
+  animation: confettiBang 0.6s ease-out 0.3s forwards;
+}
+
+@keyframes confettiBang {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+  60% { opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(6); opacity: 0; }
+}
+
+/* 转动时的动效：丝滑模糊 */
+.slot-text.blur {
+  filter: blur(2px);
+  transform: scale(0.95);
+  transition: all 0.1s linear;
+}
+
+/* ========== v2.0 标签筛选样式 ========== */
+
+/* 筛选按钮 */
+.filter-btn {
+  position: relative;
+  margin-left: 16rpx;
+  width: 72rpx;
+  height: 72rpx;
+  background: #FFFFFF;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.06);
+  transition: all 0.2s ease;
+}
+
+.filter-btn:active {
+  transform: scale(0.95);
+  background: #F5F5F5;
+}
+
+.filter-btn.active {
+  background: #FFF3E0;
+  box-shadow: 0 4rpx 12rpx rgba(255, 140, 0, 0.2);
+}
+
+.filter-icon {
+  font-size: 32rpx;
+}
+
+.filter-badge {
+  position: absolute;
+  top: -4rpx;
+  right: -4rpx;
+  min-width: 32rpx;
+  height: 32rpx;
+  background: #FF6B6B;
+  color: #FFFFFF;
+  font-size: 20rpx;
+  font-weight: bold;
+  border-radius: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6rpx;
+}
+
+/* 标签筛选弹窗遮罩 */
+.tag-filter-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  z-index: 999;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.tag-filter-mask.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* 标签筛选面板 */
+.tag-filter-panel {
+  width: 100%;
+  max-height: 70vh;
+  background: #FFFFFF;
+  border-radius: 40rpx 40rpx 0 0;
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  flex-direction: column;
+}
+
+.tag-filter-mask.show .tag-filter-panel {
+  transform: translateY(0);
+}
+
+/* 标签筛选头部 */
+.tag-filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  padding: 40rpx 32rpx 20rpx;
+}
+
+.tag-filter-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f1f1f;
+  letter-spacing: 1rpx;
+}
+
+.tag-filter-close {
+  position: absolute;
+  right: 32rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 60rpx;
+  height: 60rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40rpx;
+  color: #999999;
+  background: #F5F5F5;
+  border-radius: 50%;
+}
+
+.tag-filter-hint {
+  text-align: center;
+  font-size: 26rpx;
+  color: #999;
+  padding-bottom: 24rpx;
+}
+
+/* 标签内容区 */
+.tag-filter-content {
+  flex: 1;
+  max-height: 45vh;
+  padding: 0 32rpx;
+}
+
+/* 标签网格 */
+.tag-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  padding-bottom: 24rpx;
+}
+
+.tag-item {
+  padding: 16rpx 28rpx;
+  background: #F5F5F5;
+  border-radius: 32rpx;
+  font-size: 28rpx;
+  color: #666;
+  transition: all 0.2s ease;
+  border: 2rpx solid transparent;
+}
+
+.tag-item:active {
+  transform: scale(0.95);
+}
+
+.tag-item.selected {
+  background: #FFF3E0;
+  color: #FF8C00;
+  border-color: #FFB74D;
+  font-weight: 500;
+}
+
+/* 标签筛选底部 */
+.tag-filter-footer {
+  display: flex;
+  gap: 20rpx;
+  padding: 24rpx 32rpx 32rpx;
+  border-top: 1rpx solid #F5F5F5;
+}
+
+.btn-clear-tags {
+  flex: 1;
+  height: 88rpx;
+  background: #F5F5F5;
+  color: #666;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-clear-tags:active {
+  background: #E8E8E8;
+}
+
+.btn-confirm-tags {
+  flex: 2;
+  height: 88rpx;
+  background: #FF8C00;
+  color: #FFFFFF;
+  border-radius: 44rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8rpx 20rpx rgba(255, 140, 0, 0.3);
+}
+
+.btn-confirm-tags:active {
+  transform: scale(0.98);
+  background: #E67E00;
+}
+
+/* ========== 春节特别版菜单样式 ========== */
+
+/* 春节特辑分组 */
+.spring-festival-section {
+  background: linear-gradient(135deg, #FFFAF5 0%, #FFF5F0 100%);
+  border-radius: 20rpx;
+  margin: 16rpx 24rpx;
+  padding: 8rpx 0;
+}
+
+.spring-festival-section .picker-section-title {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.limited-badge {
+  font-size: 20rpx;
+  background: linear-gradient(135deg, #D32F2F 0%, #B71C1C 100%);
+  color: #FFFFFF;
+  padding: 4rpx 12rpx;
+  border-radius: 16rpx;
+  font-weight: 500;
+}
+
+.spring-festival-item {
+  background: #FFFFFF;
+  border-radius: 16rpx;
+  margin: 8rpx 16rpx;
+  border: 2rpx solid #FFCDD2;
+}
+
+.spring-festival-item.active {
+  background: #FFEBEE;
+  border-color: #D32F2F;
+}
+
+.sf-item-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.sf-city-badge {
+  font-size: 24rpx;
+  color: #D32F2F;
+}
+
+/* 可点击的城市标签 */
+.sf-city-badge.clickable {
+  color: #D32F2F;
+  padding: 4rpx 12rpx;
+  background: rgba(211, 47, 47, 0.1);
+  border-radius: 16rpx;
+  transition: all 0.2s ease;
+}
+
+.sf-city-badge.clickable:active {
+  background: rgba(211, 47, 47, 0.2);
+  transform: scale(0.98);
+}
+
+/* 城市切换按钮包装器 */
+.sf-city-badge-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  padding: 6rpx 12rpx;
+  background: rgba(211, 47, 47, 0.08);
+  border-radius: 20rpx;
+  transition: all 0.2s ease;
+}
+
+.sf-city-badge-wrapper:active {
+  background: rgba(211, 47, 47, 0.15);
+  transform: scale(0.98);
+}
+
+.sf-change-btn {
+  font-size: 22rpx;
+  color: #FFFFFF;
+  background: #D32F2F;
+  padding: 4rpx 12rpx;
+  border-radius: 12rpx;
+  font-weight: 500;
+}
+
+.sf-select-city {
+  font-size: 24rpx;
+  color: #888;
+}
+
+/* ========== 城市选择弹窗 ========== */
+
+.city-picker-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.city-picker-mask.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+.city-picker-panel {
+  width: 100%;
+  max-height: 85vh;
+  background: #FFFFFF;
+  border-radius: 40rpx 40rpx 0 0;
+  transform: translateY(100%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom);
+  overflow: hidden;
+}
+
+.city-picker-mask.show .city-picker-panel {
+  transform: translateY(0);
+}
+
+.city-picker-header {
+  position: relative;
+  height: 80rpx;
+}
+
+.city-picker-close {
+  position: absolute;
+  right: 24rpx;
+  top: 24rpx;
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40rpx;
+  color: #999;
+  background: #F5F5F5;
+  border-radius: 50%;
+  z-index: 10;
+}
+
+.city-picker-close:active {
+  background: #E8E8E8;
+}
+

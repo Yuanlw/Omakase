@@ -1,112 +1,482 @@
 <!--pages/settings/settings.wxml-->
 <view class="page-container">
-  <!-- 设置列表 -->
-  <view class="settings-group">
-    <view class="group-title">交互设置</view>
-    
-    <view class="setting-item">
-      <view class="setting-info">
-        <view class="setting-label">📳 震动反馈</view>
-        <view class="setting-desc">随机结果时触发手机震动</view>
+  
+  <!-- 个人资料 -->
+  <view class="ios-list-group">
+    <view class="ios-list-header">个人资料</view>
+    <view class="ios-list-container">
+      
+      <view class="ios-cell profile-cell" bindtap="onProfileCardTap">
+        <!-- 头像 -->
+        <!-- 头像 -->
+        <view class="avatar-display">
+          <UserAvatar 
+            class="profile-avatar" 
+            src="{{userInfo.avatarUrl}}" 
+            seed="{{userInfo.avatarSeed}}"
+          />
+        </view>
+        
+        <!-- 昵称区域 -->
+        <view class="profile-info">
+          <view class="profile-nickname">{{userInfo.nickName || '点击设置昵称'}}</view>
+        </view>
+        
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
       </view>
-      <switch 
-        checked="{{settings.vibrationEnabled}}"
-        color="#A6A6A6"
-        bindchange="onToggleVibration"
-      />
-    </view>
 
-    <view class="setting-item">
-      <view class="setting-info">
-        <view class="setting-label">🤳 摇一摇</view>
-        <view class="setting-desc">摇晃手机触发随机</view>
-      </view>
-      <switch 
-        checked="{{settings.shakeEnabled}}"
-        color="#A6A6A6"
-        bindchange="onToggleShake"
-      />
-    </view>
-  </view>
-
-  <view class="settings-group">
-    <view class="group-title">默认平台</view>
-    
-    <view class="setting-item" bind:tap="onSelectPlatform" data-platform="meituan">
-      <view class="setting-info">
-        <view class="setting-label">🛵 美团</view>
-      </view>
-      <view class="check-icon" wx:if="{{settings.defaultPlatform === 'meituan'}}">✓</view>
-    </view>
-
-    <view class="setting-item" bind:tap="onSelectPlatform" data-platform="dianping">
-      <view class="setting-info">
-        <view class="setting-label">⭐ 大众点评</view>
-      </view>
-      <view class="check-icon" wx:if="{{settings.defaultPlatform === 'dianping'}}">✓</view>
     </view>
   </view>
 
-  <view class="settings-group">
-    <view class="group-title">分享清单</view>
-    
-    <view class="setting-item" bind:tap="onImportByCode">
-      <view class="setting-info">
-        <view class="setting-label">📥 导入清单</view>
-        <view class="setting-desc">通过分享码导入朋友的清单</view>
+  <!-- O 币余额卡片 -->
+  <view class="ios-list-group">
+    <view class="ios-list-header">Omakase币</view>
+    <view class="ios-list-container">
+      <view class="ocoin-card" bindtap="onOpenTransactions">
+        <view class="ocoin-info">
+          <view class="ocoin-balance-row">
+            <text class="ocoin-label">余额</text>
+            <text class="ocoin-balance">{{isLoadingPoints ? '--' : pointsBalance}}</text>
+            <text class="ocoin-unit">O 币</text>
+          </view>
+          <view class="ocoin-streak" wx:if="{{pointsStreak > 0}}">
+            <text>已连续签到 {{pointsStreak}} 天</text>
+          </view>
+        </view>
+        <view class="ocoin-checkin">
+          <button 
+            class="checkin-btn {{hasCheckedIn ? 'checked' : ''}}" 
+            catchtap="onCheckIn"
+            disabled="{{hasCheckedIn || isCheckingIn || isLoadingPoints}}"
+          >
+            <text>{{isLoadingPoints ? '...' : (hasCheckedIn ? '✓ 已签到' : (isCheckingIn ? '签到中...' : '签到 +5'))}}</text>
+          </button>
+        </view>
       </view>
-      <view class="arrow-icon">›</view>
+
+      <!-- O 币说明区域 -->
+      <view class="ocoin-guide" bindtap="onToggleOcoinGuide">
+        <view class="ocoin-guide-header">
+          <text class="ocoin-guide-title">关于 Omakase  币</text>
+          <text class="ocoin-guide-arrow {{showOcoinGuide ? 'expanded' : ''}}">›</text>
+        </view>
+      </view>
+
+      <!-- 展开的说明内容 -->
+      <view class="ocoin-guide-body {{showOcoinGuide ? 'show' : ''}}">
+        
+        <!-- 赚取方式 -->
+        <view class="ocoin-section">
+          <view class="ocoin-section-label earn">
+            <text class="ocoin-section-dot earn-dot"></text>
+            <text>赚取方式</text>
+          </view>
+          
+          <view class="ocoin-ways">
+            <view class="ocoin-way-item">
+              <text class="way-icon">📅</text>
+              <view class="way-detail">
+                <text class="way-name">每日签到</text>
+                <text class="way-desc">每天 +5 O 币</text>
+              </view>
+              <text class="way-badge earn-badge">每日</text>
+            </view>
+            
+            <view class="ocoin-way-item">
+              <text class="way-icon">🔥</text>
+              <view class="way-detail">
+                <text class="way-name">连续签到加成</text>
+                <text class="way-desc">3天+2 · 5天+5 · 7天+10</text>
+              </view>
+              <text class="way-badge streak-badge">加成</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">🎁</text>
+              <view class="way-detail">
+                <text class="way-name">打赏充值</text>
+                <text class="way-desc">给开发者加鸡腿，获得 O 币</text>
+              </view>
+              <text class="way-badge tip-badge">暗号</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">👫</text>
+              <view class="way-detail">
+                <text class="way-name">邀请好友</text>
+                <text class="way-desc">邀请越多，奖励越高，最高 200 O 币</text>
+              </view>
+              <text class="way-badge invite-badge">裂变</text>
+            </view>
+          </view>
+
+          <!-- 满勤奖励条 -->
+          <view class="ocoin-streak-preview">
+            <text class="streak-preview-icon">🏆</text>
+            <text class="streak-preview-text">一周满勤可获 52 O 币</text>
+          </view>
+        </view>
+
+        <!-- 分隔线 -->
+        <view class="ocoin-guide-divider"></view>
+
+        <!-- 消费方式 -->
+        <view class="ocoin-section">
+          <view class="ocoin-section-label spend">
+            <text class="ocoin-section-dot spend-dot"></text>
+            <text>消费方式</text>
+          </view>
+
+          <view class="ocoin-ways">
+            <view class="ocoin-way-item">
+              <text class="way-icon">🤖</text>
+              <view class="way-detail">
+                <text class="way-name">AI 智能推荐</text>
+                <text class="way-desc">每日 10 次免费，超出 5 O 币/次</text>
+              </view>
+              <text class="way-badge spend-badge">超额</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">🏮</text>
+              <view class="way-detail">
+                <text class="way-name">城市菜单探索</text>
+                <text class="way-desc">每日 5 次免费，超出 10 O 币/次</text>
+              </view>
+              <text class="way-badge spend-badge">超额</text>
+            </view>
+
+            <view class="ocoin-way-item">
+              <text class="way-icon">🏠</text>
+              <view class="way-detail">
+                <text class="way-name">创建饭搭子房间</text>
+                <text class="way-desc">每次 10 O 币</text>
+              </view>
+              <text class="way-badge spend-badge">固定</text>
+            </view>
+          </view>
+
+          <view class="ocoin-free-hint">
+            <text>✨ 日常功能完全免费，O 币仅用于超额使用</text>
+          </view>
+        </view>
+      </view>
+
+    </view>
+
+    <!-- 邀请好友卡片 -->
+    <view class="invite-card">
+      <view class="invite-card-header">
+        <view class="invite-card-title">
+          <text>邀请好友赚 O 币</text>
+        </view>
+        <view class="invite-card-stats" wx:if="{{inviteStats.totalInvited > 0}}">
+          <text class="invite-stat-num">{{inviteStats.totalInvited}}</text>
+          <text class="invite-stat-label">已邀请</text>
+        </view>
+      </view>
+
+      <view class="invite-card-body">
+        <view class="invite-milestones">
+          <view class="milestone-item {{inviteStats.totalInvited >= 1 ? 'achieved' : ''}}">
+            <text class="milestone-count">1人</text>
+            <text class="milestone-reward">15币</text>
+          </view>
+          <view class="milestone-line {{inviteStats.totalInvited >= 1 ? 'achieved' : ''}}"></view>
+          <view class="milestone-item {{inviteStats.totalInvited >= 3 ? 'achieved' : ''}}">
+            <text class="milestone-count">3人</text>
+            <text class="milestone-reward">65币</text>
+          </view>
+          <view class="milestone-line {{inviteStats.totalInvited >= 3 ? 'achieved' : ''}}"></view>
+          <view class="milestone-item {{inviteStats.totalInvited >= 5 ? 'achieved' : ''}}">
+            <text class="milestone-count">5人</text>
+            <text class="milestone-reward">100币</text>
+          </view>
+          <view class="milestone-line {{inviteStats.totalInvited >= 5 ? 'achieved' : ''}}"></view>
+          <view class="milestone-item {{inviteStats.totalInvited >= 10 ? 'achieved' : ''}}">
+            <text class="milestone-count">10人</text>
+            <text class="milestone-reward">200币</text>
+          </view>
+        </view>
+
+        <view class="invite-progress-hint" wx:if="{{inviteStats.nextMilestone}}">
+          <text>再邀 {{inviteStats.nextMilestone.remaining}} 人可获得 +{{inviteStats.nextMilestone.totalReward - inviteStats.totalReward}} O 币</text>
+        </view>
+        <view class="invite-progress-hint" wx:elif="{{inviteStats.totalInvited >= 10}}">
+          <text>🎉 已达成所有里程碑！</text>
+        </view>
+      </view>
+
+      <button class="invite-share-btn" open-type="share">
+        <text>📨 邀请好友</text>
+      </button>
+    </view>
+        
+    <view class="ios-list-footer">每日签到赚 O 币，连续签到有加成。邀请好友可解锁更多奖励！</view>
+  </view>
+
+  <!-- 交互设置 -->
+  <view class="ios-list-group">
+    <view class="ios-list-header">交互</view>
+    <view class="ios-list-container">
+      
+      <view class="ios-cell">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/vibration.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">震动反馈</view>
+        </view>
+        <view class="ios-cell-action">
+          <switch checked="{{settings.vibrationEnabled}}" bindchange="onToggleVibration" color="#A6A6A6" />
+        </view>
+      </view>
+
+      <view class="ios-cell">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/shake.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">摇一摇</view>
+        </view>
+        <view class="ios-cell-action">
+          <switch checked="{{settings.shakeEnabled}}" bindchange="onToggleShake" color="#A6A6A6" />
+        </view>
+      </view>
+
+    </view>
+    <view class="ios-list-footer">摇晃手机以随机选择。</view>
+  </view>
+
+  <!-- 智能决策 (AI) -->
+  <view class="ios-list-group">
+    <view class="ios-list-header">智能建议</view>
+    <view class="ios-list-container">
+      
+      <view class="ios-cell">
+         <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/ai.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">AI 决策引擎</view>
+        </view>
+        <view class="ios-cell-action">
+          <switch checked="{{settings.useAI}}" bindchange="onToggleAI" color="#A6A6A6" />
+        </view>
+      </view>
+
+      <!-- AI 详细配置区域 (内嵌) -->
+      <block wx:if="{{settings.useAI}}">
+        <view class="ios-cell ios-cell-nested-config">
+          <view class="config-panel">
+            
+            <view class="config-segment-control">
+              <view class="segment-item {{settings.aiConfig.mode === 'official' ? 'active' : ''}}" bindtap="onStrategyChange" data-mode="official">
+                <radio value="official" checked="{{settings.aiConfig.mode === 'official'}}" hidden />
+                <text>官方托管</text>
+              </view>
+              <view class="segment-item {{settings.aiConfig.mode === 'custom' ? 'active' : ''}}" bindtap="onStrategyChange" data-mode="custom">
+                <radio value="custom" checked="{{settings.aiConfig.mode === 'custom'}}" hidden />
+                <text>自定义</text>
+              </view>
+            </view>
+
+            <view class="config-hint" wx:if="{{settings.aiConfig.mode === 'official'}}">
+              使用 DeepSeek-V3 模型 (免费)
+            </view>
+
+            <view class="custom-config-form" wx:if="{{settings.aiConfig.mode === 'custom'}}">
+              <view class="form-row">
+                <text class="form-label">URL</text>
+                <input class="form-input" placeholder="https://api.deepseek.com" value="{{settings.aiConfig.customUrl}}" bindinput="onInputUrl" />
+              </view>
+              <view class="form-divider"></view>
+              <view class="form-row">
+                <text class="form-label">Key</text>
+                <input class="form-input" type="password" placeholder="sk-..." value="{{settings.aiConfig.customKey}}" bindinput="onInputKey" />
+              </view>
+              <view class="form-divider"></view>
+               <view class="form-row">
+                <text class="form-label">Model</text>
+                <input class="form-input" placeholder="deepseek-chat" value="{{settings.aiConfig.customModel}}" bindinput="onInputModel" />
+              </view>
+             
+              <view class="quick-actions">
+                 <view class="quick-chip" bindtap="onFillPreset" data-provider="deepseek">DeepSeek</view>
+                 <view class="quick-chip" bindtap="onFillPreset" data-provider="aliyun">通义千问</view>
+              </view>
+            </view>
+
+          </view>
+        </view>
+      </block>
+
+    </view>
+    <view class="ios-list-footer" wx:if="{{settings.useAI}}">AI 将分析时间、天气等因素推荐。</view>
+  </view>
+
+  <!-- 数据管理 -->
+  <view class="ios-list-group">
+    <view class="ios-list-container">
+      
+      <view class="ios-cell ios-cell-access" bindtap="onOpenHistory">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">📋</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">历史记录</view>
+        </view>
+        <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+      <!-- v2.0: 成就入口 -->
+      <view class="ios-cell ios-cell-access" bindtap="onOpenAchievements">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">🏆</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">我的成就</view>
+        </view>
+        <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+      <!-- v2.0: 数据洞察 -->
+      <view class="ios-cell ios-cell-access" bindtap="onOpenStats">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">📊</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">数据洞察</view>
+        </view>
+        <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+      <!-- 饮食周报 -->
+      <view class="ios-cell ios-cell-access" bindtap="onOpenWeeklyReport">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">📋</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">饮食周报</view>
+          <view class="ios-cell-subtitle" wx:if="{{weeklyReportStatus === 'active'}}">已订阅 · 剩余{{weeklyReportDaysLeft}}天</view>
+          <view class="ios-cell-subtitle" wx:elif="{{weeklyReportStatus === 'paused'}}">已暂停 · 余额不足</view>
+          <view class="ios-cell-subtitle" wx:else>AI 分析你的饮食习惯</view>
+        </view>
+        <view class="ios-cell-ft">
+           <view class="unread-dot" wx:if="{{weeklyReportUnread > 0}}"></view>
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
+      <view class="ios-cell ios-cell-access" bindtap="onImportByCode">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/import.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">导入清单</view>
+        </view>
+        <view class="ios-cell-ft">
+           <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+      
+      <view class="ios-cell ios-cell-access" bindtap="onClearData">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/delete.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">清空数据</view>
+        </view>
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </view>
+
     </view>
   </view>
 
-  <view class="settings-group">
-    <view class="group-title">其他</view>
+  <!-- 关于 -->
+  <view class="ios-list-group">
+    <view class="ios-list-container">
+      
+      <button class="ios-cell ios-cell-access btn-reset" open-type="contact">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/feedback.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">反馈与建议</view>
+        </view>
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
+      </button>
 
-    <view class="setting-item" bind:tap="onClearData">
-      <view class="setting-info">
-        <view class="setting-label">🗑️ 清空数据</view>
-        <view class="setting-desc">清空所有自定义清单和设置</view>
+      <view class="ios-cell ios-cell-access" bindtap="onAbout">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/about.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">关于</view>
+        </view>
+        <view class="ios-cell-ft">
+          <text class="ios-cell-value">v1.0.0</text>
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
       </view>
-      <view class="arrow-icon">›</view>
-    </view>
 
-    <button class="setting-item feedback-btn" open-type="contact">
-      <view class="setting-info">
-        <view class="setting-label">🐞 吐槽与建议</view>
-        <view class="setting-desc">有问题？来聊聊</view>
+       <view class="ios-cell ios-cell-access" bindtap="onOpenPrivacyPolicy">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/privacy.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">隐私政策</view>
+        </view>
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
       </view>
-      <view class="arrow-icon">›</view>
-    </button>
 
-    <view class="setting-item" bind:tap="onAbout">
-      <view class="setting-info">
-        <view class="setting-label">ℹ️ 关于</view>
-        <view class="setting-desc">版本 1.0.0</view>
+       <view class="ios-cell ios-cell-access" bindtap="onOpenUserAgreement">
+        <view class="ios-cell-icon-container">
+          <image class="ios-cell-icon" src="/images/settings/document.svg" mode="aspectFit"></image>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">用户协议</view>
+        </view>
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
       </view>
-      <view class="arrow-icon">›</view>
+
     </view>
   </view>
 
-  <!-- 隐私与协议 -->
-  <view class="settings-group">
-    <view class="group-title">隐私与协议</view>
-
-    <view class="setting-item" bind:tap="onOpenPrivacyPolicy">
-      <view class="setting-info">
-        <view class="setting-label">🔒 隐私政策</view>
+  <!-- 投食/赞赏 -->
+  <view class="ios-list-group feed-dev-group">
+    <view class="ios-list-container">
+      <view class="ios-cell ios-cell-access feed-dev-cell" bindtap="onFeedDev">
+        <view class="ios-cell-icon-container">
+          <text class="ios-cell-emoji">🍗</text>
+        </view>
+        <view class="ios-cell-body">
+          <view class="ios-cell-title">给开发者加鸡腿</view>
+        </view>
+        <view class="ios-cell-ft">
+          <image class="chevron-icon" src="/images/settings/chevron.svg"></image>
+        </view>
       </view>
-      <view class="arrow-icon">›</view>
-    </view>
-
-    <view class="setting-item" bind:tap="onOpenUserAgreement">
-      <view class="setting-info">
-        <view class="setting-label">📄 用户协议</view>
-      </view>
-      <view class="arrow-icon">›</view>
     </view>
   </view>
 
-  <!-- 底部信息 -->
+  <!-- 底部Slogan -->
   <view class="footer-info">
     <view class="app-name">Omakase</view>
     <view class="app-slogan">3秒决定今天吃什么</view>
@@ -114,23 +484,173 @@
 </view>
 
 <!-- 导入分享码弹窗 -->
-<view class="modal-mask {{showImportModal ? 'show' : ''}}" bind:tap="onCloseImportModal">
+<block wx:if="{{showImportModal}}">
+  <view class="modal-mask show" bind:tap="onCloseImportModal">
+    <view class="modal" catchtap="stopPropagation">
+      <view class="modal-header">
+        <text class="modal-title">导入清单</text>
+      </view>
+      <view class="modal-content">
+        <input 
+          class="input-field"
+          value="{{importCode}}"
+          bindinput="onInputImportCode"
+          maxlength="6"
+          focus="{{true}}"
+        />
+      </view>
+      <view class="modal-footer">
+        <button class="modal-btn cancel" bind:tap="onCloseImportModal">取消</button>
+        <button class="modal-btn confirm" bind:tap="onConfirmImport">导入</button>
+      </view>
+    </view>
+  </view>
+</block>
+
+<!-- 关于弹窗 (精致版) -->
+<view class="about-modal-mask {{showAboutModal ? 'show' : ''}}" bindtap="onCloseAboutModal">
+  <view class="about-modal" catchtap="stopPropagation">
+    <!-- 顶部装饰 -->
+    <view class="about-decoration">
+      <view class="deco-circle c1"></view>
+      <view class="deco-circle c2"></view>
+      <view class="deco-circle c3"></view>
+    </view>
+    
+    <!-- Logo & 品牌 -->
+    <view class="about-brand">
+      <view class="about-logo">🍽️</view>
+      <view class="about-app-name">Omakase</view>
+      <view class="about-tagline">お任せ · 交给我来决定</view>
+    </view>
+    
+    <!-- 版本信息 -->
+    <view class="about-version-badge">
+      <text>v1.0.0</text>
+    </view>
+    
+    <!-- 描述文字 -->
+    <view class="about-description">
+      <text>一款帮助你解决「今天吃什么」难题的小工具</text>
+    </view>
+    
+    <!-- 分割线 -->
+    <view class="about-divider"></view>
+    
+    <!-- 灵感来源 -->
+    <view class="about-inspiration">
+      <view class="inspiration-title">💡 灵感来源</view>
+      <view class="inspiration-text">
+        取自日本料理中的「お任せ」(Omakase)，意为将选择权交给厨师，享受惊喜与信任的美食体验。
+      </view>
+    </view>
+    
+    <!-- 底部 -->
+    <view class="about-footer">
+      <text class="footer-text">Made with ❤️</text>
+      <button class="about-close-btn" bindtap="onCloseAboutModal">知道了</button>
+    </view>
+  </view>
+</view>
+
+<!-- 投食弹窗 -->
+<view class="feed-modal-mask {{showFeedModal ? 'show' : ''}}" bindtap="onCloseFeedModal">
+  <view class="feed-modal" catchtap="stopPropagation">
+    <!-- 顶部装饰 -->
+    <view class="feed-decoration">
+      <text class="feed-emoji">{{feedResult.emoji}}</text>
+    </view>
+    
+    <!-- 内容 -->
+    <view class="feed-content">
+      <view class="feed-title">已决定给开发者投喂</view>
+      <view class="feed-result">{{feedResult.name}}</view>
+      <view class="feed-subtitle">{{feedResult.desc}}</view>
+    </view>
+    
+    <!-- 赞赏码 -->
+    <view class="feed-qrcode" bindtap="onPreviewRewardCode">
+      <image class="qrcode-image" src="/images/reward.jpg" mode="aspectFit" show-menu-by-longpress="{{true}}"></image>
+
+    </view>
+    
+    <!-- 暗号区域 -->
+    <view class="feed-code-section">
+      <view class="code-label">付款时请备注暗号</view>
+      <view class="code-box">
+        <text class="code-text" selectable="{{true}}" user-select="{{true}}">{{feedCode}}</text>
+        <text class="code-copy {{feedCodeCopied ? 'copied' : ''}}" catchtap="onCopyFeedCode">{{feedCodeCopied ? '已复制' : '复制'}}</text>
+      </view>
+      <view class="code-tip">💡 保存好暗号，凭此充值 O币，解锁 AI 超额使用等福利！</view>
+    </view>
+    
+    <!-- 关闭按钮 -->
+    <button class="feed-close-btn" bindtap="onCloseFeedModal">下次一定</button>
+  </view>
+</view>
+
+<!-- 昵称编辑弹窗 -->
+<view class="modal-mask {{showNicknameModal ? 'show' : ''}}" bindtap="onCloseNicknameModal">
   <view class="modal" catchtap="stopPropagation">
     <view class="modal-header">
-      <text class="modal-title">导入清单</text>
+      <text class="modal-title">设置昵称</text>
     </view>
     <view class="modal-content">
       <input 
         class="input-field"
-        placeholder="请输入6位分享码"
-        value="{{importCode}}"
-        bindinput="onInputImportCode"
-        maxlength="6"
+        type="nickname"
+        value="{{nicknameInput}}"
+        bindinput="onNicknameInput"
+        bindblur="onNicknameBlur"
+        placeholder="请输入昵称"
+        maxlength="20"
+        focus="{{showNicknameModal}}"
       />
     </view>
     <view class="modal-footer">
-      <button class="modal-btn cancel" bind:tap="onCloseImportModal">取消</button>
-      <button class="modal-btn confirm" bind:tap="onConfirmImport">导入</button>
+      <button class="modal-btn cancel" bindtap="onCloseNicknameModal">取消</button>
+      <button class="modal-btn confirm" bindtap="onConfirmNickname">保存</button>
+    </view>
+  </view>
+</view>
+
+<!-- 个人资料引导弹窗 -->
+<view class="modal-mask {{showProfileGuide ? 'show' : ''}}" bindtap="onCloseProfileGuide">
+  <view class="profile-guide-modal" catchtap="stopPropagation">
+    <view class="guide-header">
+      <text class="guide-title">完善个人资料</text>
+      <text class="guide-subtitle">用于在多人房间中展示</text>
+    </view>
+    
+    <view class="guide-content">
+      <!-- 头像选择 -->
+      <view class="guide-avatar-section">
+        <button class="guide-avatar-btn" open-type="chooseAvatar" bindchooseavatar="onGuideChooseAvatar">
+          <image wx:if="{{guideAvatarUrl}}" class="guide-avatar-img" src="{{guideAvatarUrl}}" mode="aspectFill"></image>
+          <view wx:else class="guide-avatar-placeholder">
+            <text class="guide-avatar-icon">📷</text>
+            <text class="guide-avatar-hint">点击选择头像</text>
+          </view>
+        </button>
+      </view>
+      
+      <!-- 昵称输入 -->
+      <view class="guide-nickname-section">
+        <input 
+          class="guide-nickname-input"
+          type="nickname"
+          value="{{guideNickname}}"
+          bindinput="onGuideNicknameInput"
+          bindblur="onGuideNicknameBlur"
+          placeholder="输入昵称"
+          maxlength="20"
+        />
+      </view>
+    </view>
+    
+    <view class="guide-footer">
+      <button class="guide-btn-skip" bindtap="onCloseProfileGuide">稍后设置</button>
+      <button class="guide-btn-save" bindtap="onSaveProfileGuide">保存</button>
     </view>
   </view>
 </view>

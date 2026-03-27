@@ -46,29 +46,38 @@ function randomPick(items, excludeIds = []) {
 }
 
 /**
- * 加权随机选择（预留功能）
- * @param {Array} items - 选项列表
- * @param {Array} excludeIds - 需要排除的选项ID列表
+ * 加权随机选择
+ * @param {Array} items - 选项列表（已经过 baseEngine 计算权重）
+ * @param {Array} excludeIds - 需要额外排除的选项ID列表
  * @returns {Object|null} 选中的选项
  */
 function weightedRandomPick(items, excludeIds = []) {
-    const availableItems = items.filter(item =>
-        item.enabled && !excludeIds.includes(item.id)
-    )
+    // 过滤条件：
+    // 1. 必须启用
+    // 2. 不在排除列表中
+    // 3. 权重必须 > 0（weight = 0 表示被 baseEngine 排除，如"最近吃过"）
+    const availableItems = items.filter(item => {
+        const weight = typeof item.weight === 'number' ? item.weight : 1;
+        return item.enabled && !excludeIds.includes(item.id) && weight > 0;
+    });
 
     if (availableItems.length === 0) {
         return null
     }
 
-    // 计算总权重
-    const totalWeight = availableItems.reduce((sum, item) => sum + (item.weight || 1), 0)
+    // 计算总权重（此时所有 item.weight 都 > 0）
+    const totalWeight = availableItems.reduce((sum, item) => {
+        const weight = typeof item.weight === 'number' ? item.weight : 1;
+        return sum + weight;
+    }, 0)
 
     // 生成随机数
     let random = Math.random() * totalWeight
 
     // 找到对应的选项
     for (const item of availableItems) {
-        random -= (item.weight || 1)
+        const weight = typeof item.weight === 'number' ? item.weight : 1;
+        random -= weight
         if (random <= 0) {
             return item
         }

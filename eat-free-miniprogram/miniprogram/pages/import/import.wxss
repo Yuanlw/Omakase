@@ -153,12 +153,17 @@
   justify-content: center;
   font-size: 34rpx;
   font-weight: bold;
-  color: #FFFFFF;
-  background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+  color: #333333;
+  background: #ECECEC;
   border-radius: 50rpx;
   border: none;
-  box-shadow: 0 8rpx 24rpx rgba(26, 115, 232, 0.25);
+  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.04);
   margin-bottom: 20rpx;
+}
+
+.save-btn:active {
+  transform: scale(0.98);
+  background: #E0E0E0;
 }
 
 .try-btn {

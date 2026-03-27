@@ -1,0 +1,184 @@
+<view class="outer-container">
+  <!-- 自定义导航栏 -->
+  <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
+    <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
+      <view class="nav-back" bindtap="onBack">
+        <text class="back-chevron">‹</text>
+      </view>
+      <text class="nav-title">饮食周报</text>
+    </view>
+  </view>
+
+  <!-- 加载中 -->
+  <view class="loading-state" wx:if="{{loading}}" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+    <text class="loading-text">加载中...</text>
+  </view>
+
+  <!-- 有周报数据 -->
+  <scroll-view class="content-scroll" scroll-y wx:elif="{{reports.length > 0}}" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+    <view class="content-wrapper">
+
+      <!-- 周报切换器 -->
+      <view class="week-switcher" wx:if="{{reports.length > 1}}">
+        <view class="week-arrow {{currentIndex >= reports.length - 1 ? 'disabled' : ''}}"
+              bindtap="onSwiperChange" data-current="{{currentIndex + 1}}">
+          <text>‹</text>
+        </view>
+        <text class="week-label">{{currentReport.weekStart}} ~ {{currentReport.weekEnd}}</text>
+        <view class="week-arrow {{currentIndex <= 0 ? 'disabled' : ''}}"
+              bindtap="onSwiperChange" data-current="{{currentIndex - 1}}">
+          <text>›</text>
+        </view>
+      </view>
+      <view class="week-label-single" wx:else>
+        <text>{{currentReport.weekStart}} ~ {{currentReport.weekEnd}}</text>
+      </view>
+
+      <!-- 头部亮点卡片 -->
+      <view class="highlight-card">
+        <view class="highlight-bg-deco"></view>
+        <text class="highlight-emoji">📊</text>
+        <text class="highlight-title">{{currentReport.summary.weeklyHighlight || '本周饮食报告'}}</text>
+        <text class="highlight-subtitle">Weekly Report</text>
+      </view>
+
+      <!-- 本周摘要 -->
+      <view class="stat-row">
+        <view class="stat-card">
+          <text class="stat-num">{{currentReport.summary.totalMeals || 0}}</text>
+          <text class="stat-label">次决策</text>
+        </view>
+        <view class="stat-card">
+          <text class="stat-num">{{currentReport.summary.rejectedCount || 0}}</text>
+          <text class="stat-label">次拒绝</text>
+        </view>
+        <view class="stat-card accent">
+          <text class="stat-num">{{currentReport.summary.regularityScore || 0}}</text>
+          <text class="stat-label">规律评分</text>
+        </view>
+      </view>
+
+      <!-- 最爱食物 -->
+      <view class="report-widget" wx:if="{{currentReport.summary.topFoods.length > 0}}">
+        <view class="widget-header">
+          <view class="widget-icon gold-bg">🏆</view>
+          <text class="widget-title">最爱食物</text>
+        </view>
+        <view class="top-foods">
+          <view class="food-item" wx:for="{{currentReport.summary.topFoods}}" wx:key="*this">
+            <text class="food-rank">{{index + 1}}</text>
+            <text class="food-name">{{item}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 新尝试 -->
+      <view class="report-widget" wx:if="{{currentReport.summary.newTries.length > 0}}">
+        <view class="widget-header">
+          <view class="widget-icon green-bg">🌟</view>
+          <text class="widget-title">本周新尝试</text>
+        </view>
+        <view class="new-tries">
+          <text class="try-tag" wx:for="{{currentReport.summary.newTries}}" wx:key="*this">{{item}}</text>
+        </view>
+      </view>
+
+      <!-- 口味趋势 -->
+      <view class="report-widget" wx:if="{{currentReport.summary.tagTrend}}">
+        <view class="widget-header">
+          <view class="widget-icon orange-bg">🌶️</view>
+          <text class="widget-title">口味趋势</text>
+        </view>
+        <view class="tag-trends">
+          <view class="trend-item" wx:for="{{currentReport.summary.tagTrend}}" wx:for-index="tag" wx:for-item="percent" wx:key="tag">
+            <text class="trend-name">{{tag}}</text>
+            <view class="trend-bar-bg">
+              <view class="trend-bar-fill" style="width: {{percent}}%"></view>
+            </view>
+            <text class="trend-percent">{{percent}}%</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 用餐时段 -->
+      <view class="report-widget" wx:if="{{currentReport.summary.mealTimeDistribution}}">
+        <view class="widget-header">
+          <view class="widget-icon teal-bg">⏰</view>
+          <text class="widget-title">用餐时段</text>
+        </view>
+        <view class="meal-time-grid">
+          <view class="meal-time-item">
+            <text class="meal-time-icon">🥪</text>
+            <text class="meal-time-count">{{currentReport.summary.mealTimeDistribution.breakfast || 0}}</text>
+            <text class="meal-time-label">早餐</text>
+          </view>
+          <view class="meal-time-item">
+            <text class="meal-time-icon">🍱</text>
+            <text class="meal-time-count">{{currentReport.summary.mealTimeDistribution.lunch || 0}}</text>
+            <text class="meal-time-label">午餐</text>
+          </view>
+          <view class="meal-time-item">
+            <text class="meal-time-icon">🥗</text>
+            <text class="meal-time-count">{{currentReport.summary.mealTimeDistribution.dinner || 0}}</text>
+            <text class="meal-time-label">晚餐</text>
+          </view>
+          <view class="meal-time-item">
+            <text class="meal-time-icon">🍢</text>
+            <text class="meal-time-count">{{currentReport.summary.mealTimeDistribution.lateNight || 0}}</text>
+            <text class="meal-time-label">夜宵</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 选择困难症指数 -->
+      <view class="report-widget fun-widget">
+        <view class="widget-header">
+          <view class="widget-icon purple-bg">🤔</view>
+          <text class="widget-title">选择困难症指数</text>
+        </view>
+        <view class="indecision-display">
+          <text class="indecision-num">{{currentReport.summary.indecisionIndex || 0}}</text>
+          <text class="indecision-label">/ 10</text>
+        </view>
+        <text class="fun-fact" wx:if="{{currentReport.summary.funFact}}">💡 {{currentReport.summary.funFact}}</text>
+      </view>
+
+      <!-- AI 建议 -->
+      <view class="advice-card" wx:if="{{currentReport.summary.aiAdvice}}">
+        <view class="advice-header">
+          <text class="advice-icon">🤖</text>
+          <text class="advice-title">AI 饮食建议</text>
+        </view>
+        <text class="advice-text">{{currentReport.summary.aiAdvice}}</text>
+      </view>
+
+      <view class="footer-tip">数据基于 Omakase 使用记录 AI 分析</view>
+      <view class="footer-spacer"></view>
+    </view>
+  </scroll-view>
+
+  <!-- 无订阅/无数据 -->
+  <view class="empty-state" wx:else style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+    <text class="empty-icon">📊</text>
+    <text class="empty-title" wx:if="{{!subscribed}}">解锁 AI 饮食周报</text>
+    <text class="empty-title" wx:else>暂无周报数据</text>
+    <text class="empty-desc" wx:if="{{!subscribed}}">每周一自动分析你的饮食习惯，AI 生成个性化报告</text>
+    <text class="empty-desc" wx:else>周一会为你生成本周的饮食分析报告</text>
+
+    <!-- 示例卡片 -->
+    <view class="preview-card" wx:if="{{!subscribed}}">
+      <view class="preview-item">🏆 最爱食物 Top 3</view>
+      <view class="preview-item">🌶️ 口味偏好趋势</view>
+      <view class="preview-item">⏰ 用餐规律评分</view>
+      <view class="preview-item">🤖 AI 个性化建议</view>
+      <view class="preview-item">🤔 选择困难症指数</view>
+    </view>
+
+    <view class="subscribe-section" wx:if="{{!subscribed}}">
+      <button class="subscribe-btn" bindtap="onSubscribe">
+        <text>立即订阅 · 50 O币/月</text>
+      </button>
+      <text class="subscribe-hint">每月自动续费，可随时取消</text>
+    </view>
+  </view>
+</view>

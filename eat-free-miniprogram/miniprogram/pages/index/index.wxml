@@ -3,41 +3,84 @@
   <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
     <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
       <text class="app-title">Omakase</text>
+      <!-- 饭搭子入口 -->
+      <view class="nav-multi-btn" bindtap="onEnterMultiMode">
+        <view class="nav-multi-icon"></view>
+      </view>
     </view>
   </view>
 
   <!-- 头部 - 当前清单 (增加顶部margin适配导航栏) -->
-  <view class="header" bindtap="onSwitchList" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
-    <view class="current-list">
+  <view class="header" style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+    <view class="current-list" bindtap="onSwitchList">
       <text class="list-name">{{currentList ? currentList.name : '加载中...'}}</text>
       <text class="list-arrow">▼</text>
     </view>
+    <!-- v2.0: 标签筛选按钮 -->
+    <view class="filter-btn {{selectedTags.length > 0 ? 'active' : ''}}" bindtap="onOpenTagFilter" wx:if="{{availableTags.length > 0}}">
+      <text class="filter-icon">🏷️</text>
+      <text class="filter-badge" wx:if="{{selectedTags.length > 0}}">{{selectedTags.length}}</text>
+    </view>
   </view>
 
-  <!-- 中间：老虎机/转盘区域 -->
+  <!-- v2.0: 场景模式切换 -->
+  <view class="scenario-mode-bar">
+    <view 
+      class="scenario-btn {{!scenarioMode ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode=""
+    >
+      <view class="scenario-icon icon-random"></view>
+      <text class="scenario-label">随机</text>
+    </view>
+    <view 
+      class="scenario-btn {{scenarioMode === 'home' ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode="home"
+    >
+      <view class="scenario-icon icon-home"></view>
+      <text class="scenario-label">宅家</text>
+    </view>
+    <view 
+      class="scenario-btn {{scenarioMode === 'office' ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode="office"
+    >
+      <view class="scenario-icon icon-office"></view>
+      <text class="scenario-label">办公室</text>
+    </view>
+    <view 
+      class="scenario-btn {{scenarioMode === 'economy' ? 'active' : ''}}" 
+      bindtap="onToggleScenarioMode"
+      data-mode="economy"
+    >
+      <view class="scenario-icon icon-economy"></view>
+      <text class="scenario-label">省钱</text>
+    </view>
+  </view>
+
+  <!-- 中间：老虎机/转盘区域 (点击可开始) -->
   <view class="main-content">
-    <view class="slot-machine">
+    <view class="slot-machine {{impactClass}}" bindtap="onStartRandom">
       <view class="decoration-left"></view>
-      <view class="slot-display">
-        <text class="slot-text {{isAnimating ? '' : textClass}}">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
+      <view class="slot-display {{flashClass}}">
+        <!-- 动画中显示图标；弹窗显示时保持图标；弹窗关闭后显示文字 -->
+        <!-- 动画中显示图标；停止后显示结果文本 -->
+        <text class="slot-text {{textClass}}">{{isAnimating ? animationText : (displayText || '今天吃什么？')}}</text>
       </view>
       <view class="decoration-right"></view>
     </view>
+    <!-- 品牌Slogan -->
+    <view class="slot-slogan">3秒决定吃什么</view>
   </view>
 
   <!-- 底部：操作按钮 -->
   <view class="footer">
-    <button class="btn-random" bindtap="onStartRandom" disabled="{{isAnimating || !hasItems}}">
-      <text class="btn-text">{{isAnimating ? '觅食中...' : '开始觅食'}}</text>
-    </button>
-
-    <view class="sub-actions">
-      <button class="btn-edit" bindtap="onEditList">
-        <text>调整菜单</text>
-      </button>
-      <button class="btn-shake {{shakeEnabled ? 'active' : ''}}" bindtap="onToggleShake">
-        <text>摇一摇</text>
-      </button>
+    <!-- 功能按钮区 - 从中间分裂展开 -->
+    <view class="split-actions {{showActions ? 'expanded' : 'collapsed'}}">
+      <view class="split-btn left {{showActions ? 'show' : ''}}" bindtap="onEditList">调整菜单</view>
+      <view class="split-btn center {{shakeEnabled ? 'active' : ''}}" bindtap="{{showActions ? 'onToggleShake' : 'onToggleActions'}}">{{showActions ? '摇一摇' : '•••'}}</view>
+      <view class="split-btn right {{showActions ? 'show' : ''}}" bindtap="onOpenSettings">设置</view>
     </view>
 
     <view class="tips" wx:if="{{!hasItems}}">
@@ -49,20 +92,79 @@
   <view class="list-picker-mask {{showListPicker ? 'show' : ''}}" bindtap="onCloseListPicker">
     <view class="list-picker" catchtap="stopPropagation">
       <view class="picker-header">
-        <text class="picker-title">切换清单</text>
+        <text class="picker-title">选择菜单</text>
         <view class="picker-close" bindtap="onCloseListPicker">×</view>
       </view>
       <scroll-view scroll-y class="picker-content">
-        <view class="picker-item {{currentList && currentList.id === item.id ? 'active' : ''}}"
-              wx:for="{{allLists}}"
-              wx:key="id"
-              data-id="{{item.id}}"
-              bindtap="onSelectList">
-          <text class="picker-item-name">{{item.name}}</text>
-          <text class="picker-item-count">{{item.items.length}}项</text>
-          <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
+        <!-- 自定义菜单分组 -->
+        <view class="picker-section" wx:if="{{customLists.length > 0}}">
+          <view class="picker-section-title">我的菜单</view>
+          <view 
+            class="picker-item {{currentList && currentList.id === item.id ? 'active' : ''}} {{dragIndex === index ? 'dragging' : ''}}"
+            wx:for="{{customLists}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            data-index="{{index}}"
+            data-type="custom"
+            bindtap="onSelectList"
+            bindlongpress="onStartDrag"
+            bindtouchmove="onDragMove"
+            bindtouchend="onDragEnd"
+          >
+            <view class="picker-drag-handle">⋮⋮</view>
+            <text class="picker-item-name">{{item.name}}</text>
+            <text class="picker-item-count">{{item.items.length}}项</text>
+            <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
+          </view>
+        </view>
+        
+        <!-- 🧧 春节特别版菜单（限时显示） -->
+        <view class="picker-section spring-festival-section" wx:if="{{springFestivalMenu}}">
+          <view class="picker-section-title">
+            🧧 春节特辑
+            <text class="limited-badge">限时</text>
+          </view>
+          <view 
+            class="picker-item spring-festival-item {{currentList && currentList.id === springFestivalMenu.id ? 'active' : ''}}"
+            data-id="{{springFestivalMenu.id}}"
+            bindtap="onSelectSpringFestivalMenu"
+          >
+            <view class="sf-item-content">
+              <text class="picker-item-name">{{springFestivalMenu.name}}</text>
+              <!-- 已有城市：显示城市名和切换按钮 -->
+              <view class="sf-city-badge-wrapper" wx:if="{{springFestivalMenu.cityName}}" catchtap="onChangeCityTap">
+                <text class="sf-city-badge">📍{{springFestivalMenu.cityName}}</text>
+                <text class="sf-change-btn">切换</text>
+              </view>
+              <!-- 需要选择城市 -->
+              <text class="sf-select-city" wx:if="{{springFestivalMenu.needsCity}}">选择家乡 ›</text>
+            </view>
+            <text class="picker-item-count">{{springFestivalMenu.items.length}}项</text>
+            <text class="picker-item-check" wx:if="{{currentList && currentList.id === springFestivalMenu.id}}">✓</text>
+          </view>
+        </view>
+        
+        <!-- 预设菜单分组 -->
+        <view class="picker-section">
+          <view class="picker-section-title">推荐菜单</view>
+          <view 
+            class="picker-item {{currentList && currentList.id === item.id ? 'active' : ''}}"
+            wx:for="{{presetLists}}"
+            wx:key="id"
+            data-id="{{item.id}}"
+            bindtap="onSelectList"
+          >
+            <text class="picker-item-name">{{item.name}}</text>
+            <text class="picker-item-count">{{item.items.length}}项</text>
+            <text class="picker-item-check" wx:if="{{currentList && currentList.id === item.id}}">✓</text>
+          </view>
         </view>
       </scroll-view>
+      <!-- 新建菜单按钮 -->
+      <view class="picker-create-btn" bindtap="onCreateList">
+        <text class="picker-create-icon">＋</text>
+        <text class="picker-create-text">新建菜单</text>
+      </view>
     </view>
   </view>
 
@@ -86,8 +188,59 @@
       </view>
 
       <view class="result-footer">
-        <button class="btn-confirm" bindtap="onCloseResultModal">好的</button>
+        <button class="btn-retry" bindtap="onRetryRandom">换一个</button>
+        <button class="btn-confirm" bindtap="onAcceptResult">好的</button>
       </view>
+    </view>
+  </view>
+
+  <!-- v2.0: 标签筛选弹窗 -->
+  <view class="tag-filter-mask {{showTagFilter ? 'show' : ''}}" bindtap="onCloseTagFilter">
+    <view class="tag-filter-panel" catchtap="stopPropagation">
+      <view class="tag-filter-header">
+        <text class="tag-filter-title">🏷️ 今天想吃什么？</text>
+        <view class="tag-filter-close" bindtap="onCloseTagFilter">×</view>
+      </view>
+
+      <view class="tag-filter-hint">选择标签，只从匹配的选项中推荐</view>
+
+      <scroll-view scroll-y class="tag-filter-content">
+        <view class="tag-grid">
+          <view 
+            class="tag-item {{selectedTags.indexOf(tag) > -1 ? 'selected' : ''}}"
+            wx:for="{{availableTags}}"
+            wx:for-item="tag"
+            wx:key="*this"
+            data-tag="{{tag}}"
+            bindtap="onToggleTag"
+          >
+            {{tagDisplayNames[tag] || tag}}
+          </view>
+        </view>
+      </scroll-view>
+
+      <view class="tag-filter-footer">
+        <button class="btn-clear-tags" bindtap="onClearTags" wx:if="{{selectedTags.length > 0}}">
+          清空筛选
+        </button>
+        <button class="btn-confirm-tags" bindtap="onConfirmTagFilter">
+          确认 {{selectedTags.length > 0 ? '(' + selectedTags.length + ')' : ''}}
+        </button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 🧧 城市选择弹窗（春节特别版） -->
+  <view class="city-picker-mask {{showCityPicker ? 'show' : ''}}" bindtap="onCloseCityPicker">
+    <view class="city-picker-panel" catchtap="stopPropagation">
+      <view class="city-picker-header">
+        <view class="city-picker-close" bindtap="onCloseCityPicker">×</view>
+      </view>
+      <city-input 
+        initial-city="{{selectedCity}}"
+        bind:success="onCityInputSuccess"
+        bind:error="onCityInputError"
+      />
     </view>
   </view>
 </view>

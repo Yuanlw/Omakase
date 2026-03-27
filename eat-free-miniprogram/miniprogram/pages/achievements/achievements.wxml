@@ -1,0 +1,93 @@
+<view class="page-container">
+  <!-- 自定义导航栏 -->
+  <view class="custom-nav" style="height: {{statusBarHeight + navBarHeight}}px;">
+    <view class="nav-content" style="height: {{navBarHeight}}px; margin-top: {{statusBarHeight}}px;">
+      <view class="nav-back" bindtap="onBack">
+        <text class="back-chevron">‹</text>
+      </view>
+      <text class="nav-title">我的成就</text>
+    </view>
+  </view>
+
+  <!-- 内容区域 -->
+  <scroll-view class="content-scroll" scroll-y style="margin-top: {{statusBarHeight + navBarHeight}}px;">
+    <view class="content-wrapper">
+
+      <!-- 头部统计卡片 (Blue Gradient) -->
+      <view class="header-card">
+          <view class="header-bg-decoration"></view>
+          <view class="header-content">
+              <view class="progress-ring-large">
+                  <text class="ring-percent">{{summary.percentage}}%</text>
+                  <text class="ring-label">已解锁</text>
+              </view>
+              <view class="header-text">
+                  <text class="header-title">成就殿堂</text>
+                  <text class="header-subtitle">已收集 {{summary.unlocked}} / {{summary.total}} 个勋章</text>
+              </view>
+          </view>
+      </view>
+
+      <!-- 数据统计格子 (2x2) -->
+      <view class="stats-grid">
+          <view class="stat-widget">
+              <text class="stat-value">{{stats.totalDecisions || 0}}</text>
+              <text class="stat-label">决策次数</text>
+          </view>
+          <view class="stat-widget">
+              <text class="stat-value">{{stats.uniqueItems || 0}}</text>
+              <text class="stat-label">尝试选项</text>
+          </view>
+          <view class="stat-widget">
+              <text class="stat-value">{{stats.consecutiveDays || 0}}</text>
+              <text class="stat-label">连续天数</text>
+          </view>
+          <view class="stat-widget">
+              <text class="stat-value">{{stats.shareCount || 0}}</text>
+              <text class="stat-label">分享次数</text>
+          </view>
+      </view>
+
+      <!-- 成就列表 -->
+      <view class="ios-list-group">
+        <view class="ios-list-header">成就徽章</view>
+        <view class="ios-list-container">
+          <view class="ios-cell {{item.unlocked ? '' : 'cell-locked'}}"
+            wx:for="{{achievements}}"
+            wx:key="id">
+            
+            <view class="ios-cell-icon-container {{item.unlocked ? 'unlocked' : ''}}">
+              <text class="cell-emoji">{{item.icon}}</text>
+            </view>
+            
+            <view class="ios-cell-body">
+              <view class="ios-cell-title">{{item.name}}</view>
+              <view class="ios-cell-subtitle">{{item.description}}</view>
+            </view>
+
+            <view class="ios-cell-ft">
+              <view wx:if="{{item.unlocked}}" class="reward-tag">
+                <text class="reward-value">+{{item.reward}}</text>
+                <text class="reward-coin">O币</text>
+                <icon type="success_no_circle" size="14" color="#34C759"></icon>
+              </view>
+              <view wx:else class="reward-tag-locked">
+                <text class="reward-value-locked">+{{item.reward}}</text>
+                <text class="lock-icon">🔒</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="footer-spacer"></view>
+
+    </view>
+  </scroll-view>
+
+  <!-- 悬浮分享按钮 -->
+  <button class="floating-share-btn" open-type="share">
+    <text class="share-icon">📤</text>
+    <text class="share-text">炫耀一下</text>
+  </button>
+</view>

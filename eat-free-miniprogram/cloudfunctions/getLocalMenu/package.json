@@ -1,0 +1,12 @@
+{
+  "name": "getLocalMenu",
+  "version": "1.0.0",
+  "description": "获取地方特色年夜饭和美食菜单",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3",
+    "axios": "^1.6.0"
+  },
+  "author": "",
+  "license": "ISC"
+}

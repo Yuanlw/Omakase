@@ -1,0 +1,26 @@
+// pages/multi-room/vote-helper.wxs
+// WXS 模块：用于处理投票相关的辅助函数
+
+/**
+ * 检查数组是否包含某个值
+ */
+function includes(arr, value) {
+    if (!arr || !arr.length) return false;
+    for (var i = 0; i < arr.length; i++) {
+        if (arr[i] === value) return true;
+    }
+    return false;
+}
+
+/**
+ * 检查对象是否有某个键且值为 true
+ */
+function hasKey(obj, key) {
+    if (!obj) return false;
+    return !!obj[key];
+}
+
+module.exports = {
+    includes: includes,
+    hasKey: hasKey
+};
